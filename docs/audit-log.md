@@ -100,7 +100,7 @@ Neither review event changes the observation's verdict. Alert deduplication pers
 | --- | --- | --- |
 | `scan_events` | Flat 90 days (`AUDIT_LOG_RETENTION_DAYS`), single age sweep across all rows | `audit_events.prune_failed` |
 | Better Auth `session`, `verification` | Deleted once `expires_at` is more than `AUTH_ROW_RETENTION_GRACE_MS` (one day) past | `auth_rows.prune_failed` |
-| `dependency_reviews` | See [dependency review](./dependency-review.md#data-and-limits) (`pruneDependencyReviews`) | `dependency_reviews.prune_failed` |
+| `dependency_reviews` | `pruneDependencyReviews`, indexed on `updated_at`: a review with a newer review on the same PR is deleted 14 days after its last update; every review 90 days after. Approvals are kept with `review_id` nulled, so pruning never revokes one. A deleted review's check ignores Approve and Re-run and its Details link 404s until a push or reopen opens a new review: an open PR idle past 90 days, or one force-pushed back to an already-reviewed commit (that older row counts as replaced) | `dependency_reviews.prune_failed` |
 
 Scheduled tick order (`server/scheduled.ts`): discovery sweep, publication monitor, publisher setup job cleanup, audit prune, auth-row prune, rate-limit bucket prune, dependency-review prune. Each prune is wrapped so a failure is logged and never aborts the cron.
 
