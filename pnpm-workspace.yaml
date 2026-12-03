@@ -20,7 +20,18 @@ overrides:
   # PostCSS permits nanoid 3 releases with GHSA-2v37-7h3g-55p8; keep custom
   # generators from looping indefinitely on a zero-sized alphabet request.
   nanoid: ^3.3.18
-  ws: 8.21.0
+  # Wrangler, Miniflare, and the Cloudflare Vite plugin exact-pin ws releases
+  # with unbounded automatic pong responses (GHSA-37g9-w4hg-h9qr).
+  ws: ^8.23.0
+  # Miniflare exact-pins sharp releases bundling libheif and librsvg with
+  # advisories fixed in 0.35.4 and 0.35.5 (GHSA-rgj7-g3m4-5g8c, GHSA-wq5f-xc86-pv6w).
+  sharp: ^0.35.5
+  # vitest-pool-workers exact-pins a zod release that can exhaust memory on
+  # oversized constrained collections (GHSA-mrhx-c7xc-m3w5).
+  "@cloudflare/vitest-pool-workers>zod": ^4.6.6
+  # oxfmt exact-pins tinypool releases with prototype-pollution-to-RCE gadgets
+  # in worker and run() options (GHSA-5gmw-xhrv-c9v3, GHSA-85c8-ppgw-ccpr).
+  "oxfmt>tinypool": ^2.1.2
   # ajv (via @modelcontextprotocol/sdk) permits fast-uri 3.x releases with the
   # host-confusion and SSRF advisories fixed in 3.1.6 (GHSA-5jgf-p345-68v8,
   # GHSA-fph4-wmhf-6fwf, GHSA-f65p-4m7j-42xc, GHSA-jqff-g426-hqxp), and the host
