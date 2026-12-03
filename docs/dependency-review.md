@@ -431,6 +431,7 @@ as its source. Auto-merge (Dependabot `auto-merge`, Renovate `automerge` with
   cleared on completion, failure, or supersession and when a Re-run or a claim
   of a failed or superseded review starts over, and reset by an age recheck to
   fresh progress naming the run it rechecks.
+- Old reviews are pruned; see [retention](./audit-log.md#retention).
 - The check summary is capped below GitHub's 65,535-character field limit, at
   100 entries per section. Every package name, version, path, rule id, and
   reason renders inside a code span with control, bidi, and zero-width

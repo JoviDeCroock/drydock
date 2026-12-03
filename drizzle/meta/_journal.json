@@ -337,6 +337,13 @@
       "when": 1794322549524,
       "tag": "0047_open_skin",
       "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "6",
+      "when": 1796285343135,
+      "tag": "0048_even_invaders",
+      "breakpoints": true
     }
   ]
 }
