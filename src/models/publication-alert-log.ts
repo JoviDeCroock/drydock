@@ -3,7 +3,7 @@
  * alert in its ledger, across all packages it watches or has watched, newest
  * first. Read-only; acknowledging and reviewing stay on the watch rows.
  */
-import { createModel, effect, signal } from "@preact/signals";
+import { computed, createModel, effect, signal } from "@preact/signals";
 import { activeOrganizationId } from "./active-organization";
 import { apiFetch, errorMessage } from "./api";
 import type { PublicationAlertRecord } from "./package-publication";
@@ -24,6 +24,10 @@ export const PublicationAlertLogModel = createModel(() => {
   const more = signal(false);
   const loaded = signal(false);
   const error = signal<string | null>(null);
+  // A stopped watch keeps its alerts (the ledger is evidence), but a watch
+  // started by mistake should not crowd the log, so those are listed apart.
+  const watchedAlerts = computed(() => alerts.value.filter((entry) => entry.watched));
+  const unwatchedAlerts = computed(() => alerts.value.filter((entry) => !entry.watched));
   // Only the latest request lands: a refresh after an acknowledgment must not
   // be overwritten by an older one, nor one organization's log by another's.
   let generation = 0;
@@ -57,5 +61,5 @@ export const PublicationAlertLogModel = createModel(() => {
     };
   });
 
-  return { alerts, more, loaded, error, refresh };
+  return { alerts, watchedAlerts, unwatchedAlerts, more, loaded, error, refresh };
 });

@@ -59,6 +59,19 @@ test("loads the organization's log on refresh, and only the latest refresh lands
   expect(model.loaded.value).toBe(true);
 });
 
+test("alerts of packages no longer watched are listed apart from watched ones", async () => {
+  const stopped = { ...entry, packageName: "mistaken-watch", watched: false };
+  vi.stubGlobal(
+    "fetch",
+    vi.fn().mockResolvedValue(json({ alerts: [stopped, entry], moreAlerts: false })),
+  );
+  model = new PublicationAlertLogModel();
+  await model.refresh();
+  expect(model.alerts.value).toEqual([stopped, entry]);
+  expect(model.watchedAlerts.value).toEqual([entry]);
+  expect(model.unwatchedAlerts.value).toEqual([stopped]);
+});
+
 test("an organization switch clears the previous organization's log", async () => {
   vi.stubGlobal("fetch", vi.fn().mockResolvedValue(json({ alerts: [entry], moreAlerts: false })));
   model = new PublicationAlertLogModel();
@@ -80,9 +93,9 @@ test("a failed load says why and keeps nothing stale", async () => {
 
 test("the log line says where each unapproved publish stands", () => {
   expect(alertLogMetaLine(entry)).toMatch(/^raised .+ · not acknowledged$/);
-  expect(
-    alertLogMetaLine({ ...entry, acknowledgedAt: "2026-09-03T00:00:00.000Z", watched: false }),
-  ).toMatch(/^raised .+ · acknowledged .+ · no longer watched$/);
+  expect(alertLogMetaLine({ ...entry, acknowledgedAt: "2026-09-03T00:00:00.000Z" })).toMatch(
+    /^raised .+ · acknowledged [^·]+$/,
+  );
   expect(
     alertLogMetaLine({
       ...entry,

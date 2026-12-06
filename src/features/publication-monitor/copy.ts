@@ -328,12 +328,13 @@ export function watchMetaLine(watch: PublicationWatch): string {
 
 /**
  * The metadata line of an entry in the unapproved-publish log: when it was
- * raised, where it stands, and whether the package is still watched.
+ * raised and where it stands. Whether the package is still watched is said by
+ * the group the entry is listed in.
  */
 export function alertLogMetaLine(
   entry: Pick<
     PublicationAlertLogEntry,
-    "createdAt" | "acknowledgedAt" | "resolution" | "resolvedAt" | "reviewedBytes" | "watched"
+    "createdAt" | "acknowledgedAt" | "resolution" | "resolvedAt" | "reviewedBytes"
   >,
 ): string {
   const parts = [`raised ${formatDateTime(entry.createdAt)}`];
@@ -349,6 +350,5 @@ export function alertLogMetaLine(
         : "not acknowledged",
     );
   }
-  if (!entry.watched) parts.push("no longer watched");
   return parts.join(" · ");
 }

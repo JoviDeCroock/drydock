@@ -160,7 +160,8 @@ Applies when the published bytes match only records nobody decided and the ownin
 ### The log of unapproved publishes
 
 - The dashboard card ends with **Unapproved publishes**: every ledger alert across watched and formerly watched packages, newest first, latest 100, with a note when older exist.
-- Each entry: `<package>@<version>` linking to the package page, verdict, post-release decision, when raised, when decided, whether an open alert was acknowledged, whether still watched.
+- Alerts of packages no longer watched are collapsed behind a "Show N from packages no longer watched" toggle, so stopping a mistaken watch clears it from view; the ledger and badge evidence are unchanged.
+- Each entry: `<package>@<version>` linking to the package page, verdict, post-release decision, when raised, when decided, whether an open alert was acknowledged.
 - It reloads after a check, acknowledgment, enrollment, stop, or reviews-list change (a post-release decision is one), not on row expand.
 - `unknown` evidence is never an entry. Acknowledge or **Scan** from the release list.
 
