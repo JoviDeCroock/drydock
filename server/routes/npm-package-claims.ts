@@ -2,6 +2,7 @@ import { Hono } from "hono";
 import {
   readNpmPackageManagement,
   manageNpmPackageClaim,
+  releaseNpmPackageClaim,
   PackageManagementAuthorizationError,
   PackageManagementConflictError,
 } from "../db/package-claims";
@@ -100,4 +101,37 @@ npmPackageClaimRoutes.post("/:name{.+}", async (c) => {
       purgePublicFeedCache(ctx, origin, target.packageKey, tag);
   }
   return c.json({ managed: true, targetOrganizationId: body.targetOrganizationId });
+});
+
+/** "Not ours": release a provisional claim this organization holds. */
+npmPackageClaimRoutes.delete("/:name{.+}", async (c) => {
+  const monitoringRegistryUrl = npmPublicationRegistry(c.env);
+  const identity = coordinates(
+    c.req.param("name"),
+    c.req.query("registryUrl"),
+    monitoringRegistryUrl,
+  );
+  if (!identity) return c.json({ error: "Enter a valid npm package and registry." }, 400);
+  const organizationId = await requireActiveOrganization(c, c.var.db);
+  try {
+    await releaseNpmPackageClaim(c.var.db, {
+      ...identity,
+      organizationId,
+      userId: c.get("authSession").userId,
+      monitoringRegistryUrl,
+    });
+  } catch (error) {
+    if (error instanceof PackageManagementAuthorizationError)
+      return c.json({ error: "forbidden" }, 403);
+    if (error instanceof PackageManagementConflictError)
+      return c.json(
+        {
+          error:
+            "This package is no longer waiting for a choice here. Reload to see who manages it.",
+        },
+        409,
+      );
+    throw error;
+  }
+  return c.json({ released: true });
 });

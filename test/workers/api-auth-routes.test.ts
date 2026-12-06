@@ -29,6 +29,7 @@ const protectedRoutes: RouteCase[] = [
     path: "/api/v1/npm-package-claims/preact",
     body: { targetOrganizationId: "org_test" },
   },
+  { method: "DELETE", path: "/api/v1/npm-package-claims/preact" },
   { method: "GET", path: "/api/v1/scans" },
   { method: "GET", path: "/api/v1/scans/overview" },
   { method: "GET", path: "/api/v1/publication-watches" },

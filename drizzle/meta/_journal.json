@@ -344,6 +344,13 @@
       "when": 1796285343135,
       "tag": "0048_even_invaders",
       "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "6",
+      "when": 1796541905016,
+      "tag": "0049_pretty_killer_shrike",
+      "breakpoints": true
     }
   ]
 }

@@ -9,7 +9,8 @@ A package claim binds one organization to an npm package by immutable registry U
 | Claim, reservation, transfer | `server/db/package-claims.ts` | first verified staged scan; owner/admin transfer | `test/package-claim-model.test.ts`, `test/workers/npm-package-claims.test.ts` |
 | Identity normalization | `stagedClaimIdentity` on the staged adapter (`server/lib/ecosystems/npm/index.ts`) | staged admission | `test/workers/npm-package-claims.test.ts` |
 | Admission errors | `server/routes/scans/lifecycle.ts` | manual scan | `test/workers/npm-package-claims.test.ts` |
-| Management choice API | `server/routes/npm-package-claims.ts` | session; personal owner + destination owner/admin | `test/workers/npm-package-claim-management.test.ts` |
+| Management choice API | `server/routes/npm-package-claims.ts` | session; personal owner + destination owner/admin; shared owner/admin for its own provisional claim | `test/workers/npm-package-claim-management.test.ts`, `test/workers/npm-package-claim-discovery.test.ts` |
+| Not ours (exclusions) | `releaseNpmPackageClaim`, `npm_package_exclusions` | holder's personal owner or shared owner/admin | `test/workers/npm-package-claim-discovery.test.ts` |
 | Personal automatic-scan consent | `server/routes/npm-connection.ts` | personal workspace owner | — |
 | Migration audit tool | `scripts/package-claims-audit.mjs` | operator, offline | `test/package-claims-audit.test.ts` |
 
@@ -21,7 +22,7 @@ Schema: `drizzle/0035_overrated_human_fly.sql` creates an empty `npm_package_cla
 
 | Event | Establishes a claim? |
 | --- | --- |
-| First verified staged scan of an unclaimed package | Yes (personal workspace: **provisional**) |
+| First verified staged scan of an unclaimed package | Yes (**provisional** in a personal workspace, or when automatic discovery made it) |
 | Organization's own next verified staged scan, when only its own pre-claim history exists | Yes |
 | Public package review, public watch, workflow-gate checkpoint | No |
 | Registry access failure | No |
@@ -32,6 +33,7 @@ Schema: `drizzle/0035_overrated_human_fly.sql` creates an empty `npm_package_cla
 | npm-reported name Drydock cannot review | 422, permanent |
 | Identity or stage access cannot be verified | 503, retryable |
 | Package claimed elsewhere, reserved, or held by unrelated pre-claim history (discovery) | skipped before any credentialed stage request; counted as `claimBlocked`; redacted `staged_publishes.claim_blocked` event |
+| Package this organization marked **Not ours** (discovery) | skipped before any credentialed stage request; counted as skipped |
 | Manual scan blocked while the caller has its own contested pre-claim history | message says support must confirm ownership |
 
 ### Pre-claim history
@@ -42,16 +44,34 @@ Schema: `drizzle/0035_overrated_human_fly.sql` creates an empty `npm_package_cla
 | A member's personal workspace | not a shared organization that holds its own history of the package |
 | A shared organization | a member's personal workspace (a team without its own history has no say over a member's personal package) |
 | A scan with no recorded registry URL | treated as public npm history: blocks public npm only, never other registries |
+| An organization that marked the package **Not ours** | nobody; its history neither blocks nor creates a reservation when deleted |
 
 The organization holding the history claims with its next verified scan, because npm verifies that scan exactly like a new package's first scan; packages whose only history predates stored registry identity need no backfill evidence to be reviewed again by it.
 
-### Personal workspaces
+### Provisional claims
+
+Management (the badge, automatic enrollment) needs `management_confirmed_at` on every claim.
+
+- Automatic discovery (the cron, **Check npm**, an API key's discovery run) passes `discovered` to `createScanJob`, so its first claim waits for a choice even in a shared organization: npm's stage listing and stage reads can include packages a token was not scoped to, such as a member's personal packages.
+- A watch is no evidence of ownership (any member may watch any package), so it never confirms a claim. In a shared organization a provisional claim does not pause a watch either.
+- Any other staged review claims a shared organization's package immediately, unless the organization marked it **Not ours**.
+- Migration `0049` confirmed every existing shared claim.
 
 | State | Manual review | Monitoring and badge | UI offers |
 | --- | --- | --- | --- |
-| Provisional personal claim | yes | wait for a choice | **Choose where this package is managed** card: Keep + Move (Keep only if no shared destination) |
+| Provisional personal claim | yes | wait for a choice | **Choose where this package is managed** card: Keep + Move (Keep only if no shared destination) + **Not mine** |
 | Confirmed personal claim (`management_confirmed_at` set) | yes | yes | **Move to organization** only when a shared destination exists |
-| Shared-organization claim | yes | yes, immediately | nothing (durable; cannot be moved again from the product) |
+| Provisional shared claim (made by discovery) | yes; discovery keeps reviewing its stages | badge and automatic enrollment wait; a member's own watch runs | **Is this package managed by …?** card: Keep + **Not ours** (owners and admins) |
+| Confirmed shared claim | yes | yes | nothing (durable; cannot be moved again from the product) |
+
+**Not ours** (`DELETE /api/v1/npm-package-claims/:name`, `releaseNpmPackageClaim`):
+
+1. Works only on a provisional claim. A confirmed claim is never released: that would hand its monitoring and badge to the next claimant.
+2. One D1 batch guarded by the holder's authorization: the claim is deleted, `npm_package.management_released` is audited, an `npm_package_exclusions` row is written, and in a personal workspace the watch stops as an explicit stop would (opt-out persisted, alert ledger kept). A shared organization's watch was a member's own choice and stays.
+3. Discovery then skips the package's stages in that organization and never claims it there (enforced in the claim insert too); release-status lookups and approvable or reminder mail stop for the organization's reviews of it while it holds no claim. Those reviews stay, but no longer count as pre-claim history, so its real owner can claim it.
+4. A later explicit review by any member of the same organization claims it only provisionally. **Keep** (owner or admin) clears the exclusion, as does moving the package into that organization.
+
+### Personal workspaces
 
 - Personal classification comes from the organization's actual owner and id, never a client flag.
 - The card appears on the scan page and at the top of the npm package page. **Watch package** in the personal workspace opens it only when the server answers `package_management_required`. The picker prefers a shared organization the caller manages.
@@ -61,7 +81,8 @@ The organization holding the history claims with its next verified scan, because
 | Method | Path | Auth | Effect |
 | --- | --- | --- | --- |
 | GET | `/api/v1/npm-package-claims/:name` | session | Active organization's claim and eligible destinations; never identifies another owner |
-| POST | `/api/v1/npm-package-claims/:name` `{ targetOrganizationId, registryUrl? }` | session owns the personal workspace + current owner/admin of destination; verified email | Confirm in place, or move to a shared organization |
+| POST | `/api/v1/npm-package-claims/:name` `{ targetOrganizationId, registryUrl? }` | session owns the personal workspace + current owner/admin of destination, or owner/admin of the shared organization confirming its own claim; verified email | Confirm in place, or move a personal claim to a shared organization |
+| DELETE | `/api/v1/npm-package-claims/:name?registryUrl=` | personal workspace owner, or shared owner/admin | **Not ours**: release a provisional claim (409 when none) |
 | POST | `/api/v1/npm-connection/personal-confirmation` | personal workspace owner | Record automatic-scan consent; never contacts npm |
 
 - Registry selector: `registryUrl` (query for GET, body for POST); default public npm.

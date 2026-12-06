@@ -25,11 +25,16 @@ const stagedPublishesMock = vi.hoisted(() => ({
 const scanJobMock = vi.hoisted(() => ({ executeScanJob: vi.fn() }));
 const releaseOutcomeMock = vi.hoisted(() => ({ resolveNpmReleaseOutcomes: vi.fn() }));
 const enrollmentMock = vi.hoisted(() => ({ enrollStagedReleases: vi.fn(async () => undefined) }));
+const exclusionsMock = vi.hoisted(() => ({ listNpmPackageExclusions: vi.fn() }));
 
 vi.mock("../server/db/events.ts", () => dbMock);
 vi.mock("../server/db/npm-connections.ts", () => dbMock);
 vi.mock("../server/db/scans.ts", () => dbMock);
 vi.mock("../server/db/scan-jobs.ts", () => dbMock);
+vi.mock("../server/db/package-claims.ts", async (importOriginal) => ({
+  ...(await importOriginal()),
+  ...exclusionsMock,
+}));
 vi.mock("../server/lib/ecosystems/npm/connection.ts", async (importOriginal) => ({
   ...(await importOriginal()),
   ...npmConnectionMock,
@@ -53,6 +58,7 @@ const ctx = { waitUntil: vi.fn() };
 const db = {};
 
 beforeEach(() => {
+  exclusionsMock.listNpmPackageExclusions.mockResolvedValue(new Set());
   dbMock.readNpmPackageClaimAvailability.mockResolvedValue("claimable");
   stagedPublishesMock.checkStagedPublishAccess.mockResolvedValue({
     allowed: true,
@@ -81,6 +87,7 @@ afterEach(() => {
     ...Object.values(scanJobMock),
     ...Object.values(releaseOutcomeMock),
     ...Object.values(enrollmentMock),
+    ...Object.values(exclusionsMock),
   ]) {
     if (typeof fn?.mockReset === "function") fn.mockReset();
   }
@@ -704,6 +711,50 @@ describe("discoverAndQueueStagedPublishes", () => {
     expect(env.SCAN_QUEUE.send).toHaveBeenCalledTimes(1);
     expect(env.SCAN_QUEUE.send).toHaveBeenCalledWith(
       expect.objectContaining({ stageId: "stage-new" }),
+    );
+  });
+
+  test("marks its reviews as discovered and skips packages the organization said are not its own", async () => {
+    stagedPublishesMock.listStagedPublishes.mockResolvedValue({
+      items: [
+        { id: "stage-ours", packageName: "pkg-ours", version: "1.0.0" },
+        { id: "stage-personal", packageName: "pkg-personal", version: "1.0.0" },
+      ],
+    });
+    dbMock.listExistingScanStageIds.mockResolvedValue(new Set());
+    dbMock.createScanJob.mockResolvedValue({ id: "scan-ours" });
+    exclusionsMock.listNpmPackageExclusions.mockResolvedValue(new Set(["pkg-personal"]));
+
+    const result = await discoverAndQueueStagedPublishes(
+      {
+        db,
+        env,
+        executionCtx: ctx,
+        organizationId: "org_a",
+        actorUserId: "user_a",
+        source: "manual",
+        eventSource: "staged_publishes.discovery",
+      },
+      { token: "npm_secret_token", registryUrl: "https://registry.npmjs.org" },
+    );
+
+    expect(result).toEqual(expect.objectContaining({ found: 2, created: 1, skipped: 1 }));
+    expect(exclusionsMock.listNpmPackageExclusions).toHaveBeenCalledWith(
+      db,
+      "org_a",
+      "https://registry.npmjs.org",
+    );
+    expect(dbMock.createScanJob).toHaveBeenCalledTimes(1);
+    expect(dbMock.createScanJob).toHaveBeenCalledWith(
+      db,
+      expect.objectContaining({ stageId: "stage-ours", discovered: true }),
+    );
+    // Skipped before any credentialed request for the stage.
+    expect(stagedPublishesMock.checkStagedPublishAccess).not.toHaveBeenCalledWith(
+      expect.anything(),
+      expect.anything(),
+      "stage-personal",
+      expect.anything(),
     );
   });
 });

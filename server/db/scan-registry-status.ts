@@ -289,6 +289,18 @@ export async function listScansAwaitingRegistryStatus(
           gte(scans.createdAt, options.createdAfter),
           isNull(scans.registryVersionStatusAttemptedAt),
         )!,
+        // A package the organization said is not its own gets no more lookups
+        // with its token, and no approvable or reminder mail, until a review
+        // made by hand claims it here again.
+        sql`not (exists (select 1 from npm_package_exclusions excluded
+            where excluded.organization_id = ${scans.organizationId}
+              and excluded.registry_url = ${options.registryUrl}
+              and excluded.package_name = ${scans.registryPackageName})
+          and not exists (select 1 from npm_package_claims claimed
+            where claimed.organization_id = ${scans.organizationId}
+              and claimed.registry_url = ${options.registryUrl}
+              and claimed.ecosystem = 'npm'
+              and claimed.package_name = ${scans.registryPackageName}))`,
         notExists(
           db
             .select({ id: newerScan.id })

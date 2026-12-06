@@ -83,6 +83,34 @@ export const npmPackageClaims = sqliteTable(
   }),
 );
 
+/**
+ * Packages an organization said are not its own after automatic discovery
+ * claimed them provisionally. npm's stage listing can include packages a token
+ * was not scoped to (a member's personal packages), so discovery skips these,
+ * and the organization's own reviews of them stop counting as pre-claim
+ * history, letting the real owner claim. A member's explicit review of the
+ * package clears it.
+ */
+export const npmPackageExclusions = sqliteTable(
+  "npm_package_exclusions",
+  {
+    organizationId: text("organization_id")
+      .notNull()
+      .references(() => organizations.id, { onDelete: "cascade" }),
+    registryUrl: text("registry_url").notNull(),
+    packageName: text("package_name").notNull(),
+    excludedAt: integer("excluded_at", { mode: "timestamp_ms" }).notNull(),
+    excludedBy: text("excluded_by").references(() => user.id, { onDelete: "set null" }),
+  },
+  (table) => ({
+    pk: primaryKey({ columns: [table.organizationId, table.registryUrl, table.packageName] }),
+    packageIdx: index("npm_package_exclusions_package_idx").on(
+      table.registryUrl,
+      table.packageName,
+    ),
+  }),
+);
+
 export const organizationMembers = sqliteTable(
   "organization_members",
   {

@@ -36,15 +36,20 @@ export class PublicationWatchLimitError extends Error {}
 export class PublicationWatchOwnershipError extends Error {}
 export class PublicationWatchManagementError extends Error {}
 
+/**
+ * A personal workspace's provisional claim pauses its watch until the owner
+ * keeps or moves it. A shared organization's provisional claim (made by
+ * automatic discovery) does not: anyone may watch a package they do not own,
+ * so only the badge and automatic enrollment wait for its choice.
+ */
 function publicationWatchManagementPending(
   registryUrl: string,
   packageName: string | SQLWrapper,
   organizationId: string | SQLWrapper,
 ) {
   return sql<boolean>`(${npmPackageClaimMatches(registryUrl, packageName, organizationId)}
-    and not ${npmPackageManagementAllowed(registryUrl, packageName, organizationId)})`.mapWith(
-    Boolean,
-  );
+    and not ${npmPackageManagementAllowed(registryUrl, packageName, organizationId)}
+    and ${organizationId} glob 'personal:*')`.mapWith(Boolean);
 }
 
 export function publicationWatchBlocked(

@@ -190,7 +190,7 @@ app.get("/api", (c) =>
       npmConnection:
         "GET/POST/DELETE /api/v1/npm-connection; POST /api/v1/npm-connection/validate; POST /api/v1/npm-connection/personal-confirmation (personal workspace consent to automatic scanning; never contacts npm)",
       npmPackageClaims:
-        "GET/POST /api/v1/npm-package-claims/:name (the active organization's claim on an npm package; a personal owner keeps it or moves it to a shared organization they own or administer)",
+        "GET/POST/DELETE /api/v1/npm-package-claims/:name (the active organization's claim on an npm package; a personal owner keeps it or moves it to a shared organization they own or administer; a shared owner or admin keeps a provisional claim; DELETE releases a provisional claim as not ours)",
       organizations:
         "GET /api/v1/organizations; POST /api/v1/organizations; PATCH /api/v1/organizations/:id",
       organizationMembers:
