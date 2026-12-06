@@ -363,6 +363,18 @@ describe("runReleaseChecks", () => {
     expect(runReleaseChecks(adapter, resolved, computeDiff(resolved), [])).toBeNull();
   });
 
+  test("redacts a full credential-bearing path before clipping it", () => {
+    // The password starts before the 256-character clip and its `@` lands
+    // after it, so clipping first would leave an unredactable credential.
+    const secretPath = `dist/https://deploy:s3cr3tv4lue9${"x".repeat(300)}@example.invalid/x.d.ts`;
+    const adapter = makeAdapter({
+      releaseChecks: () => [{ id: "declared-path-missing", path: secretPath, detail: "gone" }],
+    });
+    const checks = runReleaseChecks(adapter, resolved, computeDiff(resolved), []);
+    expect(JSON.stringify(checks)).not.toContain("s3cr3tv4lue9");
+    expect(checks.checks[0].path.length).toBeLessThanOrEqual(256);
+  });
+
   test("hands the runner the cited finding paths and bounds its output", () => {
     let seen = null;
     const adapter = makeAdapter({

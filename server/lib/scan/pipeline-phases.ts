@@ -278,7 +278,7 @@ export function runReleaseChecks<TInput, TBroker extends AdapterBroker>(
       fileDiff: baselineCompared ? diff.fileDiff : [],
       findingPaths: new Set(ruleFindings.map((finding) => finding.file)),
     });
-    return redactJson(buildReleaseChecks(checks, { baselineCompared }));
+    return buildReleaseChecks(checks, { baselineCompared, redact: redactJson });
   } catch (err) {
     emitOperationalEvent("warn", "scan.release_checks.failed", {
       adapterId: adapter.id,

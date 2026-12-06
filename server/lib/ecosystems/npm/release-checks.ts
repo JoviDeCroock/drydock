@@ -16,13 +16,55 @@ export function npmReleaseChecks(input: ReleaseChecksInput): ReleaseCheck[] {
   if (!input.stagedManifest || !staged.has("package.json")) return [];
   const baseline = input.baselineFiles ? new Set(input.baselineFiles.map((f) => f.path)) : null;
   const manifestFields = readExtraManifestFields(input.stagedManifestText);
-  return [
-    ...declaredPathMissing(input.stagedManifest, manifestFields, staged, baseline),
-    ...filesEntryUnmatched(input.stagedManifest, staged, baseline),
-    ...rootFileRemoved(staged, baseline),
-    ...binMissingShebang(input.stagedManifest, input.stagedFiles),
-    ...unexpectedFilesAdded(input),
-  ];
+  // Notes describe this release. A manifest quirk the previous version already
+  // had (a stale `typings`, an export pattern into a directory that has not
+  // shipped for years) would otherwise repeat on every release, so the same
+  // checks run over the baseline and anything it already had is dropped.
+  const longStanding = baselineStateNotes(input);
+  return (
+    [
+      ...declaredPathMissing(input.stagedManifest, manifestFields, staged, baseline),
+      ...binMissingShebang(input.stagedManifest, input.stagedFiles),
+    ]
+      .filter((check) => !longStanding.has(noteKey(check)))
+      .concat(
+        filesEntryUnmatched(input.stagedManifest, staged, baseline),
+        rootFileRemoved(staged, baseline),
+        unexpectedFilesAdded(input),
+      )
+      // A path a deterministic finding already cites is the finding's to
+      // explain, whichever check would note it.
+      .filter((check) => !input.findingPaths.has(check.path))
+  );
+}
+
+// The detail names the declaring field and whether the previous version
+// shipped the file, so a note only matches the same failure: a path that moved
+// from a broken `module` to a broken `types`, or that the baseline satisfied,
+// is new.
+function noteKey(check: ReleaseCheck): string {
+  return `${check.id}\u0000${check.path}\u0000${check.detail}`;
+}
+
+// The state checks (declared paths, shebangs) evaluated against the baseline
+// alone. Empty without a comparable baseline or a baseline manifest.
+function baselineStateNotes(input: ReleaseChecksInput): Set<string> {
+  const files = input.baselineFiles;
+  const manifest = input.baselineManifest;
+  if (!files || !manifest) return new Set();
+  const paths = new Set(files.map((file) => file.path));
+  if (!paths.has("package.json")) return new Set();
+  const text = files.find((file) => file.path === "package.json")?.textSample;
+  // Without the baseline manifest text, `typings`/`typesVersions` are unknown,
+  // so nothing declared is treated as long-standing.
+  return new Set(
+    [
+      ...(text === undefined
+        ? []
+        : declaredPathMissing(manifest, readExtraManifestFields(text), paths, null)),
+      ...binMissingShebang(manifest, files),
+    ].map(noteKey),
+  );
 }
 
 interface ExtraManifestFields {
@@ -76,7 +118,11 @@ function declaredPathMissing(
       ["typings", extra.typings],
     ] as const) {
       const path = packagePath(value);
-      if (path) report(field, path, typeFileCandidates(path, true));
+      // A directory with its own package.json redirects the lookup; following
+      // it is out of scope, so its presence is enough.
+      if (path && !staged.has(`${path}/package.json`)) {
+        report(field, path, typeFileCandidates(path, true));
+      }
     }
     for (const path of exportsTypeTargetPaths(manifest.exports)) {
       report("exports type condition", path, typeFileCandidates(path, false));
@@ -107,21 +153,36 @@ function declaredPathMissing(
 }
 
 // TypeScript resolves a `types` field like `main`: the exact file, an added
-// declaration extension, or a directory index. Export type targets are exact,
-// except that a JavaScript target is looked up as its declaration file.
+// TypeScript or declaration extension, or a directory index. Export type
+// targets are exact, except that a JavaScript target is also looked up as its
+// TypeScript source or declaration file (`.mjs` -> `.mts` / `.d.mts`).
 function typeFileCandidates(path: string, field: boolean): string[] {
   const candidates = [path];
   const js = /\.(m|c)?js$/.exec(path);
-  if (js) candidates.push(`${path.slice(0, -js[0].length)}.d.${js[1] ?? ""}ts`);
-  if (field) candidates.push(`${path}.d.ts`, `${path}/index.d.ts`);
+  if (js) {
+    const stem = path.slice(0, -js[0].length);
+    const flavor = js[1] ?? "";
+    candidates.push(`${stem}.${flavor}ts`, `${stem}.d.${flavor}ts`);
+    if (!flavor) candidates.push(`${stem}.tsx`);
+  }
+  if (field) {
+    for (const extension of [".ts", ".tsx", ".d.ts"]) candidates.push(`${path}${extension}`);
+    for (const index of ["index.ts", "index.tsx", "index.d.ts"])
+      candidates.push(`${path}/${index}`);
+  }
   return candidates;
 }
 
-/** A manifest path value as a package-relative file path, or null. */
-function packagePath(value: unknown): string | null {
+/**
+ * A manifest path value as a package-relative file path, or null. `files`
+ * entries may be anchored to the package root (`/dist`), which npm treats as
+ * the same path; manifest path fields may not.
+ */
+function packagePath(value: unknown, options: { anchored?: boolean } = {}): string | null {
   if (typeof value !== "string") return null;
   let path = value.trim();
   if (!path || path.includes("*") || /^[a-z][a-z0-9+.-]*:/i.test(path)) return null;
+  if (options.anchored) path = path.replace(/^\/+/, "");
   if (path.startsWith("/") || path.startsWith("#")) return null;
   while (path.startsWith("./")) path = path.slice(2);
   path = path.replace(/\/+$/, "");
@@ -129,34 +190,73 @@ function packagePath(value: unknown): string | null {
   return path;
 }
 
-// The fixed directory before the first `*` of every exports pattern target
-// (`./dist/*.js` -> `dist/`). Bounded walk; only directories are reported, so a
+// Conditions Node, TypeScript, bundlers, and the major runtimes match without
+// opt-in configuration.
+const STANDARD_EXPORT_CONDITIONS = new Set([
+  "default",
+  "import",
+  "require",
+  "module-sync",
+  "node",
+  "node-addons",
+  "module",
+  "browser",
+  "worker",
+  "types",
+  "typings",
+  "deno",
+  "bun",
+  "react-native",
+  "edge-light",
+  "workerd",
+  "electron",
+  "production",
+]);
+
+// The fixed directory before the first `*` of every reachable exports pattern
+// target (`./dist/*.js` -> `dist/`). Only directories are reported, so a
 // pattern whose fixed part is a file-name prefix (`./dist/chunk-*`) is cut back
-// to its directory.
+// to its directory. Reachability follows Node's resolver: conditions after
+// `default` never match, and a fallback array stops at its first valid target.
 function exportsPatternPrefixes(exports: unknown): string[] {
   const prefixes = new Set<string>();
-  const visit = (value: unknown, depth: number) => {
-    if (depth > 8) return;
+  /** Returns whether this value is a valid target that ends a fallback array. */
+  const visit = (value: unknown, depth: number, root: boolean): boolean => {
+    if (depth > 8) return true;
     if (typeof value === "string") {
+      // An invalid target (not package-relative, or escaping the package) is
+      // skipped by a fallback array, so it does not end one.
+      if (!value.startsWith("./") || /(^|\/)\.\.(\/|$)/.test(value.slice(2))) return false;
       const star = value.indexOf("*");
-      if (star < 0 || !value.startsWith("./")) return;
+      if (star < 0) return true;
       const fixed = value.slice(2, star);
       const slash = fixed.lastIndexOf("/");
-      if (slash <= 0) return;
-      const dir = fixed.slice(0, slash + 1);
-      if (dir.startsWith("../") || dir.includes("/../")) return;
-      prefixes.add(dir);
-      return;
+      if (slash > 0) prefixes.add(fixed.slice(0, slash + 1));
+      return true;
     }
     if (Array.isArray(value)) {
-      for (const entry of value) visit(entry, depth + 1);
-      return;
+      for (const entry of value) if (visit(entry, depth + 1, false)) return true;
+      return false;
     }
-    if (value && typeof value === "object") {
-      for (const entry of Object.values(value)) visit(entry, depth + 1);
+    if (!value || typeof value !== "object") return false;
+    const entries = Object.entries(value as Record<string, unknown>);
+    if (root && entries.some(([key]) => key.startsWith("."))) {
+      for (const [, target] of entries) visit(target, depth + 1, false);
+      return false;
     }
+    for (const [condition, target] of entries) {
+      // A custom condition (`@nx/nx-source`, `development`) only matches for a
+      // consumer that opts into it, typically a monorepo pointing at source it
+      // never publishes; only conditions a stock resolver can match count.
+      if (!STANDARD_EXPORT_CONDITIONS.has(condition) && !condition.startsWith("types@")) continue;
+      const terminal = visit(target, depth + 1, false);
+      // `default` always matches, but a nested object with no matching
+      // condition resolves nothing and the resolver moves on to later keys.
+      if (condition === "default" && terminal) return true;
+    }
+    return false;
   };
-  visit(exports, 0);
+  visit(exports, 0, true);
   return [...prefixes];
 }
 
@@ -172,7 +272,7 @@ function filesEntryUnmatched(
     // Globs and negations need npm's own matcher; only literal entries are
     // checked.
     if (/[*?[\]{}!]/.test(entry)) continue;
-    const path = packagePath(entry);
+    const path = packagePath(entry, { anchored: true });
     if (!path) continue;
     if (matchesFilesEntry(staged, path)) continue;
     // A stale entry the previous version also left empty is harmless; one that
@@ -239,10 +339,21 @@ function binMissingShebang(manifest: PackageJsonSummary, files: FileRecord[]): R
   for (const target of targets) {
     const path = packagePath(target);
     if (!path || WINDOWS_BIN_EXTENSIONS.test(path)) continue;
-    const sample = byPath.get(path)?.textSample;
-    // A binary or unsampled target has no text to read; a missing one is
-    // `package-json.entrypoint-missing`'s.
-    if (sample === undefined || sample.replace(/^﻿/, "").startsWith("#!")) continue;
+    const record = byPath.get(path);
+    // A missing target is `package-json.entrypoint-missing`'s. A `binary` body's
+    // sample is a display fallback, not its byte prefix, so it is not read. The
+    // parser drops a UTF-8 BOM while decoding, so a BOM-prefixed `#!` (which
+    // npm would not treat as a shebang) passes rather than being guessed at.
+    const sample = record?.textSample;
+    if (!record || record.flags.includes("binary") || sample === undefined) continue;
+    if (sample.startsWith("#!")) continue;
+    // Only a JavaScript entrypoint is broken without a shebang. An extensionless
+    // body that opens with a `#` comment is a shell script, which a shell runs
+    // as intended (the package manager published as `pnpm` ships such
+    // placeholders and swaps in a native binary at install).
+    const javascript = /\.[cm]?js$/i.test(path);
+    const extensionless = !/\.[^/]+$/.test(path);
+    if (!javascript && !(extensionless && !sample.startsWith("#"))) continue;
     checks.push({
       id: "bin-missing-shebang",
       path,
@@ -315,13 +426,32 @@ function unexpectedFilesAdded(input: ReleaseChecksInput): ReleaseCheck[] {
     : input.stagedFiles.map((file) => file.path);
   // A package about testing legitimately ships test-shaped files.
   const testTooling = /test|fixture|mock|jest|vitest|mocha/i.test(manifest?.name ?? "");
-  const declared = (manifest?.files ?? []).map(packagePath).filter((p): p is string => !!p);
+  const declared = (manifest?.files ?? [])
+    .map((entry) => packagePath(entry, { anchored: true }))
+    .filter((p): p is string => !!p);
+  // npm packs declared entrypoints whatever `files` says; shipping one is the
+  // point, even under `test/`.
+  const entrypoints = new Set(
+    [
+      ...(manifest ? npmRuntimeEntrypointPaths(manifest) : []),
+      ...(manifest ? exportsTypeTargetPaths(manifest.exports) : []),
+      packagePath(manifest?.module),
+      packagePath(manifest?.types),
+      packagePath(readExtraManifestFields(input.stagedManifestText).typings),
+    ].filter((p): p is string => !!p),
+  );
+
+  // A directory of tests (or CI config) the previous version already shipped
+  // was a packaging choice made before this release; more files in it are not.
+  const shippedGroups = new Set(
+    (input.baselineFiles ?? []).map((file) => cruftMatch(file.path)?.group).filter(Boolean),
+  );
 
   const groups = new Map<string, { kind: CruftKind; paths: string[] }>();
   for (const path of added) {
-    if (input.findingPaths.has(path)) continue;
+    if (entrypoints.has(path) || input.findingPaths.has(path)) continue;
     const match = cruftMatch(path);
-    if (!match) continue;
+    if (!match || shippedGroups.has(match.group)) continue;
     if (testTooling && match.kind === "tests") continue;
     // Listing the file or a directory holding it in `files` is a statement of
     // intent.

@@ -40,7 +40,7 @@ describe.skipIf(!enabled)("npm real-package false-positive sweep", () => {
     });
     writeSweepReport(result);
     console.log(
-      `[npm-fp-sweep] ${result.pairs} pairs: release>=medium ${result.release.medium}, release>=high ${result.release.high}, artifact>=high ${result.artifact.high}, errors ${result.errors.length} → ${SWEEP_DIR}/report.md`,
+      `[npm-fp-sweep] ${result.pairs} pairs: release>=medium ${result.release.medium}, release>=high ${result.release.high}, artifact>=high ${result.artifact.high}, release checks ${result.releaseChecks.pairs}, errors ${result.errors.length} → ${SWEEP_DIR}/report.md`,
     );
     expect(result.pairs).toBeGreaterThan(0);
   }, 3_600_000);

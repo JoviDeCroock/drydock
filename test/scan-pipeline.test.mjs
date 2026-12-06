@@ -469,6 +469,16 @@ describe("scan pipeline baseline selection", () => {
       ),
     );
     expect(report.releaseChecks).toEqual(persisted.summary.releaseChecks);
+
+    // Same scan without the opt-in: risk and findings, which the gate reads,
+    // are identical.
+    const without = await runScanPipeline(
+      baseContext,
+      { ...npmAdapter, releaseChecks: undefined },
+      { scanId: "scan_release_checks_off", stageId: "stage-beta-123", organizationId: "org_1" },
+    );
+    expect(without.riskSummary).toEqual(result.riskSummary);
+    expect(without.ruleFindings).toEqual(result.ruleFindings);
   });
 
   test("marks scans placed with a gate context as attested", async () => {

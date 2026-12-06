@@ -16,7 +16,7 @@ describe("buildReleaseChecks", () => {
   test("caps the list and counts what it dropped", () => {
     const built = buildReleaseChecks(
       Array.from({ length: MAX_RELEASE_CHECKS + 3 }, (_, index) => check(`f${index}`)),
-      { baselineCompared: true },
+      { baselineCompared: true, redact: (checks) => checks },
     );
     expect(built.checks).toHaveLength(MAX_RELEASE_CHECKS);
     expect(built.omitted).toBe(3);
@@ -25,6 +25,7 @@ describe("buildReleaseChecks", () => {
   test("strips control and bidi characters and clips package-controlled paths", () => {
     const built = buildReleaseChecks([check(`a‮b\u0000c/${"x".repeat(400)}`)], {
       baselineCompared: false,
+      redact: (checks) => checks,
     });
     const [only] = built.checks;
     expect(only.path.startsWith("abc/")).toBe(true);
@@ -36,7 +37,10 @@ describe("buildReleaseChecks", () => {
 
 describe("normalizeReleaseChecks", () => {
   test("round-trips a built value", () => {
-    const built = buildReleaseChecks([check("coverage/")], { baselineCompared: true });
+    const built = buildReleaseChecks([check("coverage/")], {
+      baselineCompared: true,
+      redact: (checks) => checks,
+    });
     expect(normalizeReleaseChecks(JSON.parse(JSON.stringify(built)))).toEqual(built);
   });
 

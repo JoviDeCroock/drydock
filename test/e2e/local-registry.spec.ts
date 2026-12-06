@@ -444,7 +444,7 @@ for (const scenario of scenarios.filter((item) => item.stageId !== uiStageId)) {
         await page.goto(`/dashboard/scans/${scanId}`);
         const notes = page.getByRole("region", { name: "Packaging notes" });
         await expect(notes).toBeVisible({ timeout: 30_000 });
-        await expect(notes.getByText("dist/index.d.ts")).toBeVisible();
+        await expect(notes.getByText("lib/index.d.ts")).toBeVisible();
       }
     } finally {
       await context.close();

@@ -65,30 +65,51 @@ export const MAX_RELEASE_CHECKS = 20;
 const MAX_PATH_CHARS = 256;
 const MAX_DETAIL_CHARS = 240;
 // C0/C1 controls, bidi embeddings/overrides/isolates, and zero-width marks.
-// eslint-disable-next-line no-control-regex
-const UNSAFE_CHARS = /[\u0000-\u001f\u007f-\u009f​-‏‪-‮⁦-⁩﻿]/g;
+const UNSAFE_CHARS =
+  // eslint-disable-next-line no-control-regex
+  /[\u0000-\u001f\u007f-\u009f\u200b-\u200f\u202a-\u202e\u2066-\u2069\ufeff]/g;
 
 const CHECK_IDS = new Set<string>(RELEASE_CHECK_IDS);
 
+/**
+ * Bound runner output for persistence. Order matters: control characters are
+ * stripped first (so they cannot split a secret past the redactor), then
+ * `redact` sees each full path, then values are clipped (so clipping cannot cut
+ * the delimiter a redaction pattern needs, and redaction cannot grow a value
+ * past its bound).
+ */
 export function buildReleaseChecks(
   checks: ReleaseCheck[],
-  options: { baselineCompared: boolean },
+  options: { baselineCompared: boolean; redact: (checks: ReleaseCheck[]) => ReleaseCheck[] },
 ): ReleaseChecks {
-  const bounded = checks.slice(0, MAX_RELEASE_CHECKS).map(boundCheck);
+  const kept = checks.slice(0, MAX_RELEASE_CHECKS).map(stripCheck);
+  const redacted = options.redact(kept);
   return {
     version: RELEASE_CHECKS_VERSION,
     baselineCompared: options.baselineCompared,
-    checks: bounded,
-    omitted: checks.length - bounded.length,
+    checks: redacted.map(clipCheck),
+    omitted: checks.length - kept.length,
+  };
+}
+
+function stripCheck(check: ReleaseCheck): ReleaseCheck {
+  return {
+    id: check.id,
+    path: check.path.replace(UNSAFE_CHARS, ""),
+    detail: check.detail.replace(UNSAFE_CHARS, ""),
+  };
+}
+
+function clipCheck(check: ReleaseCheck): ReleaseCheck {
+  return {
+    id: check.id,
+    path: clip(check.path, MAX_PATH_CHARS),
+    detail: clip(check.detail, MAX_DETAIL_CHARS),
   };
 }
 
 function boundCheck(check: ReleaseCheck): ReleaseCheck {
-  return {
-    id: check.id,
-    path: clip(check.path.replace(UNSAFE_CHARS, ""), MAX_PATH_CHARS),
-    detail: clip(check.detail.replace(UNSAFE_CHARS, ""), MAX_DETAIL_CHARS),
-  };
+  return clipCheck(stripCheck(check));
 }
 
 function clip(value: string, max: number): string {

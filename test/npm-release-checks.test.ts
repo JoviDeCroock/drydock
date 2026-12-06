@@ -98,10 +98,18 @@ describe("declared-path-missing", () => {
 
   test("accepts a JavaScript type target that has a sibling declaration file", () => {
     const manifest = pkg({
-      exports: { ".": { types: "./dist/index.mjs", default: "./dist/index.mjs" } },
+      exports: {
+        ".": { types: "./dist/types.mjs", default: "./dist/index.mjs" },
+        "./src": { types: "./dist/src.mjs", default: "./dist/src.js" },
+      },
     });
     // The runtime target is entrypoint-missing's; only the declaration lookup is checked here.
-    expect(run({ manifest, files: ["dist/index.mjs", "dist/index.d.mts"] }, null)).toEqual([]);
+    expect(
+      run(
+        { manifest, files: ["dist/index.mjs", "dist/types.d.mts", "dist/src.js", "dist/src.mts"] },
+        null,
+      ),
+    ).toEqual([]);
   });
 
   test("leaves a file the runtime entrypoint rule already reports", () => {
@@ -141,6 +149,169 @@ describe("declared-path-missing", () => {
       findingPaths: new Set(),
     };
     expect(npmReleaseChecks(input)).toEqual([]);
+  });
+});
+
+describe("review regressions", () => {
+  test("no check repeats a path a deterministic finding cites", () => {
+    const manifest = pkg({ bin: { tool: "bin/tool.js" } });
+    const staged = { manifest, files: [file("dist/index.js"), file("bin/tool.js", "run()")] };
+    expect(run(staged, null).map((check) => check.id)).toEqual(["bin-missing-shebang"]);
+    expect(run(staged, null, ["bin/tool.js"])).toEqual([]);
+  });
+
+  test("a types directory redirected by its own package.json is not guessed at", () => {
+    const manifest = pkg({ types: "./types" });
+    expect(
+      run({ manifest, files: ["dist/index.js", "types/package.json", "types/main.d.ts"] }, null),
+    ).toEqual([]);
+  });
+
+  test("export pattern branches shadowed by default are unreachable", () => {
+    const manifest = pkg({
+      exports: {
+        "./*": { default: "./dist/*.js", browser: "./browser/*.js" },
+        "./legacy/*": ["./lib/*.js", "./old/*.js"],
+      },
+    });
+    expect(run({ manifest, files: ["dist/index.js", "lib/a.js"] }, null)).toEqual([]);
+  });
+
+  test("anchored files entries and declared entrypoints are intent, not cruft", () => {
+    expect(
+      run(
+        { manifest: pkg({ files: ["/dist", "/test"] }), files: ["dist/index.js", "test/a.js"] },
+        { manifest: pkg({ files: ["/dist"] }), files: ["dist/index.js"] },
+      ),
+    ).toEqual([]);
+    expect(
+      run(
+        {
+          manifest: pkg({ bin: "test/cli.js" }),
+          files: ["dist/index.js", file("test/cli.js", "#!/usr/bin/env node\n")],
+        },
+        { manifest: pkg(), files: ["dist/index.js"] },
+      ),
+    ).toEqual([]);
+  });
+
+  test("a binary-flagged bin record's display text is not read as its prefix", () => {
+    const manifest = pkg({ bin: "bin/tool" });
+    const native = { ...file("bin/tool", "\ufffdELF"), flags: ["binary", "control-bytes"] };
+    expect(run({ manifest, files: [file("dist/index.js"), native] }, null)).toEqual([]);
+  });
+});
+
+// Shapes found by replaying real release pairs (`pnpm run eval:npm-sweep`).
+describe("real-package sweep regressions", () => {
+  test("custom export conditions pointing at unpublished source are ignored (nx)", () => {
+    const manifest = pkg({
+      exports: {
+        "./presets/*": { "@nx/nx-source": "./presets/*.json", default: "./dist/presets/*.json" },
+        "./src/*": { development: "./src/*.ts", default: "./dist/src/*.js" },
+      },
+    });
+    expect(
+      run({ manifest, files: ["dist/index.js", "dist/presets/a.json", "dist/src/a.js"] }, null),
+    ).toEqual([]);
+  });
+
+  test("a stale typings path is noted when it breaks, not on every later release (monaco-editor)", () => {
+    const before = pkg({
+      typings: "./esm/editor.main.d.ts",
+      exports: { ".": { types: "./esm/editor.main.d.ts", default: "./esm/editor.main.js" } },
+    });
+    const after = pkg({
+      typings: "./esm/editor.main.d.ts",
+      exports: { ".": { types: "./esm/index.d.ts", default: "./esm/index.js" } },
+    });
+    const broken = run(
+      { manifest: after, files: ["dist/index.js", "esm/index.js", "esm/index.d.ts"] },
+      { manifest: before, files: ["dist/index.js", "esm/editor.main.js", "esm/editor.main.d.ts"] },
+    );
+    expect(broken.map((check) => [check.id, check.path])).toEqual([
+      ["declared-path-missing", "esm/editor.main.d.ts"],
+    ]);
+    const next = { manifest: after, files: ["dist/index.js", "esm/index.js", "esm/index.d.ts"] };
+    expect(run(next, next)).toEqual([]);
+  });
+
+  test("an export pattern into a directory that has not shipped for years stays quiet (three, ramda)", () => {
+    const manifest = pkg({ exports: { "./dist/*": "./dist/*.js", "./fonts/*": "./fonts/*" } });
+    const release = { manifest, files: ["dist/index.js"] };
+    expect(run({ manifest, files: ["src/index.js"] }, release).map((c) => c.path)).toEqual([
+      "dist/",
+    ]);
+    expect(run(release, release)).toEqual([]);
+  });
+
+  test("an extensionless shell placeholder bin is not a missing shebang (pnpm)", () => {
+    const manifest = pkg({ bin: { pnpm: "pnpm", tool: "bin/tool" } });
+    const checks = run(
+      {
+        manifest,
+        files: [
+          file("dist/index.js"),
+          file(
+            "pnpm",
+            "# pnpm's native binary replaces this file during installation\nexec node x",
+          ),
+          file("bin/tool", "'use strict';\nrequire('../dist');"),
+        ],
+      },
+      null,
+    );
+    expect(checks.map((check) => [check.id, check.path])).toEqual([
+      ["bin-missing-shebang", "bin/tool"],
+    ]);
+  });
+});
+
+describe("re-review regressions", () => {
+  test("a path that moves from a broken module to a broken types declaration is new", () => {
+    const before = pkg({ module: "dist/entry.js" });
+    const after = pkg({ types: "dist/entry.js" });
+    const checks = run(
+      { manifest: after, files: ["dist/index.js"] },
+      { manifest: before, files: ["dist/index.js", "dist/entry.d.ts"] },
+    );
+    expect(checks.map((check) => [check.id, check.path])).toEqual([
+      ["declared-path-missing", "dist/entry.js"],
+    ]);
+  });
+
+  test("a default that resolves nothing falls through, and invalid fallbacks are skipped", () => {
+    const manifest = pkg({
+      exports: {
+        "./*": { default: { require: "./cjs/*.cjs" }, import: "./esm/*.mjs" },
+        "./x/*": ["./../invalid/*.js", "./lib/*.js"],
+      },
+    });
+    expect(
+      run({ manifest, files: ["dist/index.js", "cjs/a.cjs"] }, null).map((c) => c.path),
+    ).toEqual(["esm/", "lib/"]);
+  });
+
+  test("files a finding cites are left out of a group before it is counted", () => {
+    const manifest = pkg();
+    const checks = run(
+      { manifest, files: ["dist/index.js", "test/a.js", "test/b.js"] },
+      { manifest, files: ["dist/index.js"] },
+      ["test/a.js"],
+    );
+    expect(checks.map((check) => check.path)).toEqual(["test/b.js"]);
+  });
+
+  test("a type-only export target is not cruft", () => {
+    const manifest = pkg({
+      exports: { ".": { types: "./test/index.d.ts", default: "./dist/index.js" } },
+    });
+    expect(
+      run(
+        { manifest, files: ["dist/index.js", "test/index.d.ts"] },
+        { manifest: pkg(), files: ["dist/index.js"] },
+      ),
+    ).toEqual([]);
   });
 });
 
@@ -218,7 +389,7 @@ describe("bin-missing-shebang", () => {
         files: [
           file("dist/index.js"),
           file("bin/tool.js", "require('../dist/index.js')"),
-          file("bin/ok.js", "﻿#!/usr/bin/env node\nrequire('../dist')"),
+          file("bin/ok.js", "#!/usr/bin/env node\nrequire('../dist')"),
           file("bin/tool.cmd", "@node %~dp0\\tool.js"),
         ],
       },
@@ -281,20 +452,14 @@ describe("unexpected-file-added", () => {
     ]);
   });
 
-  test("a test directory the previous version already shipped is not re-reported", () => {
+  test("more files in a test directory the previous version already shipped are not re-reported", () => {
     const manifest = pkg();
     expect(
       run(
         { manifest, files: ["dist/index.js", "test/index.js", "test/other.js"] },
         { manifest, files: ["dist/index.js", "test/index.js"] },
-      ).filter((check) => check.id === "unexpected-file-added"),
-    ).toEqual([
-      {
-        id: "unexpected-file-added",
-        path: "test/other.js",
-        detail: "A test file newly shipped in this release; usually excluded from the package.",
-      },
-    ]);
+      ),
+    ).toEqual([]);
   });
 
   test("stays quiet for bundled dependencies, declared files entries, and test tooling", () => {
