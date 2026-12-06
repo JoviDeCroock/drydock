@@ -26,7 +26,7 @@ import { describeOperationalError, emitOperationalEvent } from "../../platform/o
 import { resolveNpmReleaseOutcomes } from "./release-outcome";
 import { enrollStagedReleases } from "./publication-auto-enrollment";
 import { isValidLegacyNpmPackageName } from "./registry";
-import { PackageClaimConflictError } from "../../../db/package-claims";
+import { listNpmPackageExclusions, PackageClaimConflictError } from "../../../db/package-claims";
 import { readNpmPackageClaimAvailability } from "../../../db/scan-jobs";
 import {
   checkStagedPublishAccess,
@@ -268,8 +268,17 @@ export async function discoverAndQueueStagedPublishes(
 
   const stageIds = stagedItems.map((item) => item.id);
   const existingStageIds = await listExistingScanStageIds(db, organizationId, stageIds);
+  // npm can list stages of packages the token was not scoped to, such as a
+  // member's personal packages. Ones this organization said are not its own
+  // are never reviewed here again, and are skipped before any credentialed
+  // request.
+  const excluded = admitNewScans
+    ? await listNpmPackageExclusions(db, organizationId, connection.registryUrl)
+    : new Set<string>();
   const scanCandidates = admitNewScans
-    ? filterNewStagedPublishesByStageId(stagedItems, existingStageIds)
+    ? filterNewStagedPublishesByStageId(stagedItems, existingStageIds).filter(
+        (item) => !item.packageName || !excluded.has(item.packageName),
+      )
     : [];
   // Reconcile even when no stages or new scans were found, and even when a scan
   // start throws. Newly admitted claims are visible here; pending personal
@@ -332,6 +341,7 @@ export async function discoverAndQueueStagedPublishes(
           stagedDeclaredSha1: item.shasum,
           registryUrl: connection.registryUrl,
           stageAccessStatus: access.status,
+          discovered: true,
         }).catch((err: unknown) => {
           if (err instanceof PackageClaimConflictError) return CLAIM_BLOCKED;
           // A concurrent start (the CLI, the cron, or another click) got there first.

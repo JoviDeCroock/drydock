@@ -55,6 +55,13 @@ export interface CreateScanJobInput {
   stagedDeclaredSha1?: string | null;
   /** Registry base URL whose namespace the package coordinates belong to. */
   registryUrl?: string | null;
+  /**
+   * Automatic discovery found the stage (the cron, "Check npm", or an API
+   * key's discovery run) rather than someone choosing this package: a first
+   * claim it makes is provisional, and it never claims a package the
+   * organization said is not its own.
+   */
+  discovered?: boolean;
   /** Fresh authenticated stage-tarball response; only a positive response can claim a package. */
   stageAccessStatus?: number | null;
   /**
@@ -181,6 +188,7 @@ export async function createScanJob(db: AppDb, input: CreateScanJobInput) {
       organizationId: input.organizationId,
       stageId: input.stageId,
       now,
+      provisional: input.discovered === true,
     };
     const ownsPackage = npmPackageClaimMatches(
       claim.registryUrl,

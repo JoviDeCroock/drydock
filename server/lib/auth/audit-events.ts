@@ -73,6 +73,12 @@ const REGISTRY: Record<string, AuditEventDef> = {
       return pkg && destination ? `${pkg} → ${destination}` : pkg;
     },
   },
+  "npm_package.management_released": {
+    category: "organization",
+    label: "Package marked not ours",
+    severity: "notice",
+    summarize: (m) => str(m.packageName),
+  },
   "npm_package.management_received": {
     category: "organization",
     label: "Package management received",

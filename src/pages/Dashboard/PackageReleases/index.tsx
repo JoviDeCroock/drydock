@@ -464,7 +464,9 @@ function NpmPackageSections({
     const loading = claim.loading.value;
     const management = claim.management.value;
     const pending = claim.pending.value;
-    return loading || !management ? null : pending;
+    // A member who cannot decide still sees the choice card's own explanation.
+    const unconfirmed = management?.claim ? !management.claim.managementConfirmed : false;
+    return loading || !management ? null : pending || unconfirmed;
   });
   // The releases lead: they are what the page is for. The management choice
   // follows, beside the monitor it gates, and the badge closes the page: it is

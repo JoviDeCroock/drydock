@@ -13,10 +13,14 @@ export interface PackageClaimManagement {
   destinations: Array<{ id: string; name: string }>;
 }
 
-/** A personal claim whose owner has not yet chosen to keep or move it. */
+/**
+ * A provisional claim the caller can decide: a personal workspace's (keep,
+ * move, or not mine), or one automatic discovery made in a shared organization
+ * (keep or not ours).
+ */
 export function managementChoicePending(management: PackageClaimManagement | null): boolean {
   const claim = management?.claim;
-  return claim?.kind === "personal" && claim.canManage && !claim.managementConfirmed;
+  return claim !== null && claim !== undefined && claim.canManage && !claim.managementConfirmed;
 }
 
 /** A personal claim its owner can still move to a shared organization. */
@@ -32,6 +36,8 @@ export const PackageClaimModel = createModel((packageName: string, registryUrl?:
   // Set only once a transfer committed; the destination then manages the package.
   const movedTo = signal<{ id: string; name: string } | null>(null);
   const kept = signal(false);
+  // Set once "not ours" committed: this organization no longer holds the claim.
+  const released = signal(false);
   const loading = signal(true);
   const busy = signal(false);
   const error = signal<string | null>(null);
@@ -84,6 +90,7 @@ export const PackageClaimModel = createModel((packageName: string, registryUrl?:
     organization.value = null;
     movedTo.value = null;
     kept.value = false;
+    released.value = false;
     selectedOrganizationId.value = "";
     busy.value = false;
     void load();
@@ -98,17 +105,22 @@ export const PackageClaimModel = createModel((packageName: string, registryUrl?:
     selectedOrganizationId,
     movedTo,
     kept,
+    released,
     pending,
     loading,
     busy,
     error,
     load,
-    /** Keeps the claim in the personal workspace or moves it to the selected organization. */
+    /**
+     * Keeps the claim where it is, or moves a personal claim to the selected
+     * organization. A shared organization can only keep its own.
+     */
     async choose(): Promise<"kept" | "moved" | null> {
       const source = organization.peek();
       const data = management.peek();
-      const targetId = selectedOrganizationId.peek();
-      if (!source || !data?.claim || !movable(data) || !targetId || busy.peek()) return null;
+      const targetId = movable(data) ? selectedOrganizationId.peek() : (source?.id ?? "");
+      if (!source || !data?.claim || !targetId || busy.peek()) return null;
+      if (!movable(data) && !managementChoicePending(data)) return null;
       const current = generation;
       const target = data.destinations.find((item) => item.id === targetId);
       if (targetId !== source.id && !target) return null;
@@ -137,6 +149,29 @@ export const PackageClaimModel = createModel((packageName: string, registryUrl?:
         }
         error.value = `Your package choice was saved, but a follow-up request failed: ${errorMessage(err)}. Reload to check its current status.`;
         return target ? "moved" : "kept";
+      } finally {
+        if (current === generation) busy.value = false;
+      }
+    },
+    /** "Not ours": gives up a provisional claim, so discovery stops reviewing it here. */
+    async release(): Promise<boolean> {
+      const data = management.peek();
+      if (!data?.claim || !managementChoicePending(data) || busy.peek()) return false;
+      const current = generation;
+      busy.value = true;
+      error.value = null;
+      try {
+        await apiFetch(
+          registryUrl ? `${endpoint}?${new URLSearchParams({ registryUrl })}` : endpoint,
+          { method: "DELETE" },
+        );
+        if (current !== generation) return false;
+        released.value = true;
+        management.value = { ...data, claim: null };
+        return true;
+      } catch (err) {
+        if (current === generation) error.value = choiceErrorMessage(err);
+        return false;
       } finally {
         if (current === generation) busy.value = false;
       }

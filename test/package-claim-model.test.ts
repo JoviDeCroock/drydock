@@ -26,6 +26,10 @@ function mockApi(
 ) {
   const writes: Array<{ url: string; body: unknown }> = [];
   const fetchMock = vi.fn(async (input: string, init?: RequestInit) => {
+    if (init?.method === "DELETE") {
+      writes.push({ url: input, body: "DELETE" });
+      return json({ released: true });
+    }
     if (init?.method === "POST") {
       writes.push({ url: input, body: JSON.parse(String(init.body)) });
       return json({ managed: true });
@@ -42,7 +46,7 @@ function mockApi(
   return { writes, fetchMock };
 }
 
-test("only a manageable, unconfirmed personal claim needs the choice", () => {
+test("only a manageable, unconfirmed claim needs the choice", () => {
   expect(managementChoicePending({ claim: provisional, destinations: [] })).toBe(true);
   expect(
     managementChoicePending({
@@ -50,14 +54,64 @@ test("only a manageable, unconfirmed personal claim needs the choice", () => {
       destinations: [],
     }),
   ).toBe(false);
+  // Automatic discovery's claim in a shared organization waits for its owners or admins.
   expect(
     managementChoicePending({
       claim: { kind: "organization", managementConfirmed: false, canManage: true },
       destinations: [],
     }),
+  ).toBe(true);
+  expect(
+    managementChoicePending({
+      claim: { kind: "organization", managementConfirmed: false, canManage: false },
+      destinations: [],
+    }),
   ).toBe(false);
   expect(managementChoicePending({ claim: null, destinations: [] })).toBe(false);
   expect(managementChoicePending(null)).toBe(false);
+});
+
+test("a shared organization keeps its own provisional claim, never moving it", async () => {
+  const { writes } = mockApi(
+    { kind: "organization", managementConfirmed: false, canManage: true },
+    [],
+  );
+  setActiveOrganizationId(team.id);
+  await vi.waitFor(() => expect(model!.management.value).not.toBeNull());
+  await vi.waitFor(() => expect(model!.loading.value).toBe(false));
+  expect(model!.pending.value).toBe(true);
+  expect(await model!.choose()).toBe("kept");
+  expect(writes.map((write) => write.body)).toEqual([
+    { targetOrganizationId: team.id, registryUrl: "https://registry.npmjs.org" },
+  ]);
+});
+
+test("not ours releases a provisional claim and clears it from the view", async () => {
+  const { writes } = mockApi(
+    { kind: "organization", managementConfirmed: false, canManage: true },
+    [],
+  );
+  await vi.waitFor(() => expect(model!.loading.value).toBe(false));
+  expect(await model!.release()).toBe(true);
+  expect(writes).toEqual([
+    {
+      url: "/api/v1/npm-package-claims/@scope/package?registryUrl=https%3A%2F%2Fregistry.npmjs.org",
+      body: "DELETE",
+    },
+  ]);
+  expect(model!.released.value).toBe(true);
+  expect(model!.management.value?.claim).toBeNull();
+  expect(model!.pending.value).toBe(false);
+});
+
+test("a confirmed claim cannot be released from the client", async () => {
+  const { writes } = mockApi(
+    { kind: "organization", managementConfirmed: true, canManage: true },
+    [],
+  );
+  await vi.waitFor(() => expect(model!.loading.value).toBe(false));
+  expect(await model!.release()).toBe(false);
+  expect(writes).toEqual([]);
 });
 
 test("defaults to a shared destination and transfers only the claim, without switching organization", async () => {

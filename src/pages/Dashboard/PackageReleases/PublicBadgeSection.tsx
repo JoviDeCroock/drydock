@@ -98,7 +98,7 @@ export function PublicBadgeSection({
 }: {
   packageName: string;
   ecosystem: PublicEcosystem;
-  /** A personal npm claim awaiting its Keep or Move choice; null until the claim is read. */
+  /** This workspace's provisional npm claim, awaiting its choice; null until the claim is read. */
   managementPending?: ReadonlySignal<boolean | null>;
 }) {
   const model = useModel(() => new PackageBadgeModel(packageName, ecosystem));

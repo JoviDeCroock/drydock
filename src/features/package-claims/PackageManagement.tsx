@@ -2,7 +2,7 @@ import type { ComponentChildren } from "preact";
 import { Show } from "@preact/signals/utils";
 import { type ReadonlySignal, useComputed, useModel, useSignal } from "@preact/signals";
 import { useEffect, useId, useRef } from "preact/hooks";
-import { PackageClaimModel } from "../../models/package-claim";
+import { PackageClaimModel, type PackageClaimManagement } from "../../models/package-claim";
 import { packageReleasesPath } from "../../lib/package-releases-path";
 import { Alert } from "../../components/Alert";
 import { Button } from "../../components/Button";
@@ -12,7 +12,12 @@ import { Select } from "../../components/Select";
 import { EmptyLine, LoadingLine, SectionLabel } from "../../components/Typography";
 
 type ClaimModel = InstanceType<typeof PackageClaimModel>;
-type ChoiceResult = "kept" | "moved";
+type ChoiceResult = "kept" | "moved" | "released";
+
+/** "personal" or "organization" while the caller's claim is loaded. */
+function claimKind(model: ClaimModel) {
+  return model.management.value?.claim?.kind ?? null;
+}
 
 /**
  * The control that started a choice unmounts once it commits, so the result
@@ -44,6 +49,95 @@ function MovedNotice({ model, packageName }: { model: ClaimModel; packageName: s
     </Show>
   );
 }
+
+function ReleasedNotice({ model, packageName }: { model: ClaimModel; packageName: string }) {
+  const ref = useFocusOnMount<HTMLDivElement>();
+  const owner = useComputed(() => model.organization.value?.name ?? "This workspace");
+  return (
+    <div ref={ref} tabIndex={-1} class="focus-visible:outline-accent">
+      <Alert tone="info">
+        {owner} no longer claims {packageName}, and automatic discovery stops reviewing it here.
+        Existing reviews stay. If that was a mistake, review one of its stages here by hand, and an
+        owner or admin can keep it.
+      </Alert>
+    </div>
+  );
+}
+
+/**
+ * "Not ours" (or "Not mine" in a personal workspace): npm can list stages of
+ * packages a token was not scoped to, so discovery may have claimed someone
+ * else's package. Two steps, since it gives up the claim.
+ */
+function ReleaseControl({ model, onReleased }: { model: ClaimModel; onReleased: () => void }) {
+  const confirming = useSignal(false);
+  const panelId = useId();
+  const label = useComputed(() => (claimKind(model) === "personal" ? "Not mine" : "Not ours"));
+  const consequence = useComputed(() =>
+    claimKind(model) === "personal"
+      ? "The claim is dropped, automatic discovery stops reviewing this package here, and its watch stops. Existing reviews stay, and no longer stand in its owner's way."
+      : "The claim is dropped and automatic discovery stops reviewing this package here. Existing reviews and any watch a member started stay, and the reviews no longer stand in its owner's way.",
+  );
+  const confirmLabel = useComputed(() =>
+    model.busy.value ? "Saving…" : `Confirm: ${label.value.toLowerCase()}`,
+  );
+  return (
+    <>
+      <Button
+        variant="ghost"
+        disabled={model.busy}
+        aria-expanded={confirming}
+        aria-controls={panelId}
+        onClick={() => {
+          confirming.value = !confirming.value;
+        }}
+      >
+        {label}
+      </Button>
+      <div id={panelId} class="basis-full empty:hidden">
+        <Show when={confirming}>
+          {() => (
+            <Alert tone="warn">
+              <div class="flex flex-col gap-2">
+                <span>{consequence}</span>
+                <div class="flex flex-wrap gap-2">
+                  <Button
+                    variant="secondary"
+                    size="sm"
+                    disabled={model.busy}
+                    onClick={async () => {
+                      if (await model.release()) onReleased();
+                    }}
+                  >
+                    {confirmLabel}
+                  </Button>
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    onClick={() => {
+                      confirming.value = false;
+                    }}
+                  >
+                    Cancel
+                  </Button>
+                </div>
+              </div>
+            </Alert>
+          )}
+        </Show>
+      </div>
+    </>
+  );
+}
+
+/** A provisional claim of a shared organization that only its owners and admins decide. */
+function awaitingManager(management: PackageClaimManagement | null): boolean {
+  const claim = management?.claim;
+  return claim?.kind === "organization" && !claim.managementConfirmed && !claim.canManage;
+}
+
+const AWAITING_MANAGER =
+  "Automatic discovery reviewed this package here. An owner or admin of this organization has to confirm it manages it before the public badge and automatic monitoring start.";
 
 /** The initial read failed, so there is nothing to choose from; offer a retry. */
 function LoadFailure({ model }: { model: ClaimModel }) {
@@ -96,9 +190,13 @@ function ChoiceForm({
     () => model.busy.value || (!selection.value.keep && !selection.value.target),
   );
   const actionLabel = useComputed(() => {
-    if (model.busy.value) return "Saving…";
+    const busy = model.busy.value;
     const { keep, target } = selection.value;
-    if (keep) return "Keep in personal workspace";
+    const kind = claimKind(model);
+    const organizationName = model.organization.value?.name ?? "this organization";
+    if (busy) return "Saving…";
+    if (keep)
+      return kind === "personal" ? "Keep in personal workspace" : `Keep in ${organizationName}`;
     return target ? `Move to ${target.name}` : "Choose an organization";
   });
   const hasDestinations = useComputed(() => destinations.value.length > 0);
@@ -147,6 +245,9 @@ function ChoiceForm({
       >
         {actionLabel}
       </Button>
+      {includeKeep ? (
+        <ReleaseControl model={model} onReleased={() => onChanged("released")} />
+      ) : null}
     </div>
   );
   return (
@@ -188,6 +289,17 @@ function PendingCard({
   model: ClaimModel;
   onChanged: (result: ChoiceResult) => void;
 }) {
+  const personal = useComputed(() => claimKind(model) === "personal");
+  const title = useComputed(() =>
+    personal.value
+      ? "Choose where this package is managed"
+      : `Is this package managed by ${model.organization.value?.name ?? "this organization"}?`,
+  );
+  const intro = useComputed(() =>
+    personal.value
+      ? "Monitoring and the public badge stay off until you choose."
+      : "Automatic discovery reviewed it with this organization’s npm token, and npm can list packages a token was not scoped to. The public badge and automatic monitoring stay off until you choose.",
+  );
   return (
     <Card padding="tight">
       <ChoiceForm
@@ -196,8 +308,8 @@ function PendingCard({
         onChanged={onChanged}
         lead={
           <>
-            <p class="m-0 text-[13px] font-medium">Choose where this package is managed</p>
-            <EmptyLine>Monitoring and the public badge stay off until you choose.</EmptyLine>
+            <p class="m-0 text-[13px] font-medium">{title}</p>
+            <EmptyLine>{intro}</EmptyLine>
           </>
         }
       />
@@ -254,10 +366,11 @@ function ManagedCard({
 }
 
 /**
- * The caller's personal claim on an npm package: the Keep or Move choice while
- * it is pending, and the move afterwards when a shared organization can take
- * it. A confirmed claim with nowhere to move renders nothing, and neither does
- * a package this workspace does not manage.
+ * The caller's provisional claim on an npm package: Keep, Move (personal
+ * workspaces only), or Not ours while it is pending, and the move afterwards
+ * when a shared organization can take a personal claim. A confirmed claim with
+ * nowhere to move renders nothing, and neither does a package this workspace
+ * does not manage.
  */
 export function PackageManagement({
   model,
@@ -268,13 +381,16 @@ export function PackageManagement({
   packageName: string;
   onChanged: () => void;
 }) {
-  const view = useComputed<"moved" | "pending" | "managed" | null>(() => {
+  const view = useComputed<View>(() => {
     const moved = model.movedTo.value;
+    const released = model.released.value;
     const pending = model.pending.value;
     const kept = model.kept.value;
     const management = model.management.value;
     if (moved) return "moved";
+    if (released) return "released";
     if (pending) return "pending";
+    if (awaitingManager(management)) return "awaiting";
     const claim = management?.claim;
     if (claim?.kind !== "personal" || !claim.canManage) return null;
     return management!.destinations.length > 0 || kept ? "managed" : null;
@@ -300,6 +416,8 @@ export function PackageManagement({
   );
 }
 
+type View = "moved" | "released" | "pending" | "awaiting" | "managed" | null;
+
 function ManagementBody({
   model,
   view,
@@ -307,7 +425,7 @@ function ManagementBody({
   onChanged,
 }: {
   model: ClaimModel;
-  view: ReadonlySignal<"moved" | "pending" | "managed" | null>;
+  view: ReadonlySignal<View>;
   packageName: string;
   onChanged: () => void;
 }) {
@@ -316,6 +434,14 @@ function ManagementBody({
       <LoadFailure model={model} />
       <Show when={() => view.value === "moved"}>
         {() => <MovedNotice model={model} packageName={packageName} />}
+      </Show>
+      <Show when={() => view.value === "released"}>
+        {() => <ReleasedNotice model={model} packageName={packageName} />}
+      </Show>
+      <Show when={() => view.value === "awaiting"}>
+        <Card padding="tight">
+          <EmptyLine>{AWAITING_MANAGER}</EmptyLine>
+        </Card>
       </Show>
       <Show when={() => view.value === "pending"}>
         {() => <PendingCard model={model} onChanged={onChanged} />}
@@ -342,9 +468,10 @@ export function StandalonePackageManagement({
 }
 
 /**
- * Watching a package this personal workspace holds a pending claim on needs the
- * Keep or Move choice first. Keeping hands back to the caller to watch it here;
- * moving leaves a link to the organization that now manages it.
+ * Watching a package this workspace holds a provisional claim on needs the
+ * choice first. Keeping hands back to the caller to watch it here; moving
+ * leaves a link to the organization that now manages it; Not ours says so and
+ * leaves the package unwatched.
  */
 export function PackageManagementDialog({
   packageName,
@@ -362,9 +489,10 @@ export function PackageManagementDialog({
   // closes the dialog, so the form (showing "Saving…") stays until then.
   const choosing = useComputed(() => {
     const moved = model.movedTo.value;
+    const released = model.released.value;
     const pending = model.pending.value;
     const kept = model.kept.value;
-    return !moved && (pending || kept);
+    return !moved && !released && (pending || kept);
   });
   // Only a claim that needed no choice when the dialog opened reads as settled.
   const settled = useComputed(() => {
@@ -373,7 +501,21 @@ export function PackageManagementDialog({
     const busy = model.busy.value;
     const inChoice = choosing.value;
     const moved = model.movedTo.value;
-    return !loading && management !== null && !busy && !inChoice && !moved;
+    const released = model.released.value;
+    return (
+      !loading &&
+      management !== null &&
+      !busy &&
+      !inChoice &&
+      !moved &&
+      !released &&
+      !awaitingManager(management)
+    );
+  });
+  const awaiting = useComputed(() => {
+    const loading = model.loading.value;
+    const management = model.management.value;
+    return !loading && awaitingManager(management);
   });
   const choiceError = useComputed(() =>
     model.management.value && !model.movedTo.value ? model.error.value : null,
@@ -392,6 +534,9 @@ export function PackageManagementDialog({
       <Show when={model.movedTo}>
         {() => <MovedNotice model={model} packageName={packageName} />}
       </Show>
+      <Show when={model.released}>
+        {() => <ReleasedNotice model={model} packageName={packageName} />}
+      </Show>
       <Show when={choosing}>
         {() => (
           <>
@@ -401,6 +546,7 @@ export function PackageManagementDialog({
               includeKeep
               onChanged={(result) => {
                 if (result === "kept") onKept();
+                // A release also stops a paused watch, so the list refreshes as on a move.
                 else onMoved();
               }}
             />
@@ -409,6 +555,9 @@ export function PackageManagementDialog({
       </Show>
       <Show when={settled}>
         <EmptyLine>This package no longer needs a management choice.</EmptyLine>
+      </Show>
+      <Show when={awaiting}>
+        <EmptyLine>{AWAITING_MANAGER}</EmptyLine>
       </Show>
       <Show when={choiceError}>{(error) => <Alert tone="critical">{error}</Alert>}</Show>
     </Dialog>
