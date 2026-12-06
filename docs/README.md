@@ -38,6 +38,7 @@ Canonical npm gate workflow: [`examples/npm-workflow-gate.yml`](./examples/npm-w
 | [`sandbox-parser.md`](./sandbox-parser.md) | archive limits, tar/zip reading rules, archive digests, sample retention |
 | [`diff-baseline.md`](./diff-baseline.md) | previous-version selection and tarball/compare caching |
 | [`intent-envelope.md`](./intent-envelope.md) | source-binding tiers (attested / declared / absent) |
+| [`release-checks.md`](./release-checks.md) | advisory npm packaging notes (missing type files, unmatched `files` entries, shipped test files) |
 | [`artifact-storage.md`](./artifact-storage.md) | D1 metadata + R2 report/artifact layout |
 | [`release-memory.md`](./release-memory.md) | prior-release finding-profile consistency (advisory) |
 | [`release-fingerprint.md`](./release-fingerprint.md) | `release.source-drift` rule |

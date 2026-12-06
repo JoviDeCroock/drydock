@@ -26,6 +26,8 @@ import {
 } from "../../server/lib/review";
 import { computeScanRiskBreakdown } from "../../server/lib/review/risk";
 import { buildNpmFindings } from "../../server/lib/ecosystems/npm/findings";
+import { npmReleaseChecks } from "../../server/lib/ecosystems/npm/release-checks";
+import { buildReleaseChecks } from "../../server/lib/release-checks";
 import { compareSemver } from "../../server/lib/ecosystems/npm/registry";
 import {
   SANDBOX_MAX_FILES,
@@ -201,6 +203,21 @@ async function reviewPair(pair) {
     stagedFiles: redactFileRecords(toArchive.files),
   });
   const risk = computeScanRiskBreakdown(findings, AI_REVIEW_OFF);
+  // Advisory packaging notes, measured alongside the rules: same raw inputs
+  // and the same finding-path dedupe as runReleaseChecks in the pipeline.
+  const releaseChecks = buildReleaseChecks(
+    npmReleaseChecks({
+      stagedFiles: toArchive.files,
+      baselineFiles: fromArchive.files,
+      stagedManifest: toArchive.packageJson ?? null,
+      baselineManifest: fromArchive.packageJson ?? null,
+      stagedManifestText:
+        toArchive.files.find((file) => file.path === "package.json")?.textSample ?? null,
+      fileDiff,
+      findingPaths: new Set(ruleFindings.map((finding) => finding.file)),
+    }),
+    { baselineCompared: true, redact: redactJson },
+  );
   return {
     packageName: pair.packageName,
     fromVersion: pair.fromVersion,
@@ -208,6 +225,7 @@ async function reviewPair(pair) {
     fileCount: toArchive.files.length,
     changedFiles: fileDiff.filter((entry) => entry.status !== "unchanged").length,
     risk,
+    releaseChecks: releaseChecks.checks,
     findings: findings.map((finding) => ({
       ruleId: finding.ruleId,
       severity: finding.severity,
@@ -316,6 +334,17 @@ function summarize(reviews, errors) {
       critical: at("artifactRisk", "critical").length,
       rules: ruleCounts("artifactRisk"),
     },
+    releaseChecks: {
+      pairs: reviews.filter((review) => review.releaseChecks.length).length,
+      byId: Object.entries(
+        reviews.reduce((counts, review) => {
+          for (const id of new Set(review.releaseChecks.map((check) => check.id))) {
+            counts[id] = (counts[id] ?? 0) + 1;
+          }
+          return counts;
+        }, {}),
+      ).sort((a, b) => b[1] - a[1]),
+    },
     errors,
     reviews,
   };
@@ -344,6 +373,22 @@ function renderSweepMarkdown(result) {
     ``,
     ...result.artifact.rules.map(([id, count]) => `- \`${id}\` — ${count} pairs`),
     ``,
+    `## Release checks (advisory packaging notes)`,
+    ``,
+    `${result.releaseChecks.pairs} pairs (${pct(result.releaseChecks.pairs, result.pairs)}) with at least one note.`,
+    ``,
+    ...result.releaseChecks.byId.map(([id, count]) => `- \`${id}\` — ${count} pairs`),
+    ``,
+    ...result.reviews
+      .filter((review) => review.releaseChecks.length)
+      .flatMap((review) => [
+        `### ${review.packageName} ${review.fromVersion} → ${review.toVersion}`,
+        ``,
+        ...review.releaseChecks.map(
+          (check) => `- \`${check.id}\` \`${check.path}\` — ${check.detail}`,
+        ),
+        ``,
+      ]),
     `## Flagged pairs`,
     ``,
   ];

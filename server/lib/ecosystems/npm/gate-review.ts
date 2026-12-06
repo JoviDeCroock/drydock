@@ -1,3 +1,4 @@
+import { npmReleaseChecks } from "./release-checks";
 import type { FileRecord, PackageJsonSummary } from "../../review";
 import type { TarSuspiciousEntry } from "../../tar-parser.js";
 import type {
@@ -68,6 +69,7 @@ export const npmGateAdapter: PackageAdapter<NpmGateAdapterInput, NpmBroker> = {
   id: "npm",
   // Same reason as `npmAdapter`: annotation must use the set detection used.
   codePatternSet: "javascript",
+  releaseChecks: npmReleaseChecks,
 
   parseInput(raw: unknown): NpmGateAdapterInput {
     if (!isRecord(raw)) throw new Error("npm gate adapter input must be an object");

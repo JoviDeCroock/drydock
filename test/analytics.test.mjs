@@ -27,6 +27,7 @@ describe("recordProductEvent", () => {
       durationMs: 4200,
       ruleFindingCount: 7,
       aiFindingCount: 1,
+      releaseCheckCount: 2,
     });
 
     expect(points).toHaveLength(1);
@@ -43,7 +44,7 @@ describe("recordProductEvent", () => {
       "high",
       "high",
     ]);
-    expect(points[0].doubles).toEqual([4200, 7, 1]);
+    expect(points[0].doubles).toEqual([4200, 7, 1, 2]);
   });
 
   test("injection screen points record outcome blobs and spend doubles", () => {

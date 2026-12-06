@@ -1,3 +1,4 @@
+import type { ReleaseChecksRunner } from "../release-checks";
 import { type AppDb, type WorkspaceSession } from "../../db/client";
 import type {
   CodePatternSet,
@@ -100,6 +101,11 @@ export interface AdapterBroker {
 export interface PackageAdapter<TInput = unknown, TBroker extends AdapterBroker = AdapterBroker> {
   readonly id: string;
   readonly codePatternSet?: CodePatternSet;
+  /**
+   * Advisory packaging checks (`server/lib/release-checks.ts`). Never affects
+   * findings, risk, or a decision; adapters without it record none.
+   */
+  readonly releaseChecks?: ReleaseChecksRunner;
   parseInput(raw: unknown): TInput;
 
   /** Validate registry coordinates before a staged admission can reserve a package. */

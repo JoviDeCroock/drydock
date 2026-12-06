@@ -22,6 +22,8 @@ interface RegistryScenario {
     stagedVersion?: string;
     previousVersion?: string | null;
     ruleIds?: string[];
+    /** Advisory packaging notes; asserted exactly when present. */
+    releaseCheckIds?: string[];
     baseline?: Record<string, unknown>;
     admissionStatus?: number;
     errorCode?: string;
@@ -40,7 +42,10 @@ interface ScanDetailBody {
     packageName: string | null;
     stagedVersion: string | null;
     previousVersion: string | null;
-    summaryJson?: { baseline?: Record<string, unknown> } | null;
+    summaryJson?: {
+      baseline?: Record<string, unknown>;
+      releaseChecks?: { checks?: Array<{ id: string }> } | null;
+    } | null;
     errorJson?: { code?: string; message?: string } | null;
   };
   riskSummary?: { artifactRisk: string; releaseRisk: string } | null;
@@ -435,6 +440,12 @@ for (const scenario of scenarios.filter((item) => item.stageId !== uiStageId)) {
 
       expect(detail.scan.status, scenario.name).toBe("complete");
       assertScanMatchesScenario(detail, scenario);
+      if (scenario.expected.releaseCheckIds?.length) {
+        await page.goto(`/dashboard/scans/${scanId}`);
+        const notes = page.getByRole("region", { name: "Packaging notes" });
+        await expect(notes).toBeVisible({ timeout: 30_000 });
+        await expect(notes.getByText("lib/index.d.ts")).toBeVisible();
+      }
     } finally {
       await context.close();
     }
@@ -1561,6 +1572,13 @@ function assertScanMatchesScenario(detail: ScanDetailBody, scenario: RegistrySce
   }
   if (expected.baseline) {
     expect(detail.scan.summaryJson?.baseline, scenario.name).toMatchObject(expected.baseline);
+  }
+
+  if (expected.releaseCheckIds) {
+    const releaseCheckIds = (detail.scan.summaryJson?.releaseChecks?.checks ?? []).map(
+      (check) => check.id,
+    );
+    expect(releaseCheckIds, scenario.name).toEqual(expected.releaseCheckIds);
   }
 
   const ruleIds = detail.findings.map((finding) => finding.ruleId).filter(Boolean);

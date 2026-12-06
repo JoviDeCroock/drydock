@@ -146,12 +146,47 @@ interface ExportSelection {
 }
 
 function exportsTargetPaths(exports: unknown): string[] {
-  return exportSelection(exports, 0, true).paths;
+  return exportSelection(exports, 0, true, "runtime").paths;
 }
 
-function exportSelection(value: unknown, depth: number, root: boolean): ExportSelection {
+/**
+ * npm `main`/`bin`/`exports` paths this rule resolves, for callers that must
+ * not report the same missing file a second time (scan release checks).
+ */
+export function npmRuntimeEntrypointPaths(packageJson: PackageJsonSummary): string[] {
+  return declaredEntrypoints(packageJson, "npm").map((declared) => declared.path);
+}
+
+/**
+ * Package-relative targets of the type-declaration conditions (`types`,
+ * `typings`, and version-qualified `types@…`) inside an `exports` map: the
+ * targets `package-json.entrypoint-missing` deliberately leaves out.
+ */
+export function exportsTypeTargetPaths(exports: unknown): string[] {
+  return exportSelection(exports, 0, true, "types").paths;
+}
+
+type ExportConditionScope = "runtime" | "types";
+
+function isTypeCondition(condition: string): boolean {
+  return TOOLING_EXPORT_CONDITIONS.has(condition) || condition.startsWith("types@");
+}
+
+function exportSelection(
+  value: unknown,
+  depth: number,
+  root: boolean,
+  scope: ExportConditionScope,
+  underTypeCondition = false,
+): ExportSelection {
   if (depth > 8) return { paths: [], terminal: true };
   if (typeof value === "string") {
+    // In type scope only targets reached through a type condition count; the
+    // selection logic still walks runtime branches so array fallbacks and
+    // `default` terminate exactly as they do for a runtime resolver.
+    if (scope === "types" && !underTypeCondition) {
+      return { paths: [], terminal: isValidExportTarget(value) };
+    }
     const path = normalizeEntrypointPath(value, "exports");
     if (path) return { paths: [path], terminal: true };
     // Wildcard and folder-mapping targets are valid but cannot be reduced to a
@@ -163,7 +198,7 @@ function exportSelection(value: unknown, depth: number, root: boolean): ExportSe
   if (Array.isArray(value)) {
     const paths: string[] = [];
     for (const entry of value) {
-      const selected = exportSelection(entry, depth + 1, false);
+      const selected = exportSelection(entry, depth + 1, false, scope, underTypeCondition);
       for (const path of selected.paths) paths.push(path);
       if (selected.terminal) return { paths, terminal: true };
     }
@@ -174,7 +209,9 @@ function exportSelection(value: unknown, depth: number, root: boolean): ExportSe
   const entries = Object.entries(value as Record<string, unknown>);
   if (root && entries.some(([key]) => key.startsWith("."))) {
     return {
-      paths: entries.flatMap(([, target]) => exportSelection(target, depth + 1, false).paths),
+      paths: entries.flatMap(
+        ([, target]) => exportSelection(target, depth + 1, false, scope, underTypeCondition).paths,
+      ),
       terminal: false,
     };
   }
@@ -184,8 +221,15 @@ function exportSelection(value: unknown, depth: number, root: boolean): ExportSe
     // Type-declaration conditions are resolved by a type checker, never by a
     // consumer's `require()`, and are the same legitimately-optional tooling
     // target the top-level `types` field is excluded for.
-    if (TOOLING_EXPORT_CONDITIONS.has(condition)) continue;
-    const selected = exportSelection(target, depth + 1, false);
+    if (scope === "runtime" && TOOLING_EXPORT_CONDITIONS.has(condition)) continue;
+    const typeCondition = scope === "types" && isTypeCondition(condition);
+    const selected = exportSelection(
+      target,
+      depth + 1,
+      false,
+      scope,
+      underTypeCondition || typeCondition,
+    );
     for (const path of selected.paths) paths.push(path);
     // `default` always matches. Later condition keys are unreachable, while a
     // null/invalid default lets a surrounding fallback array continue.
@@ -221,6 +265,12 @@ function normalizeEntrypointPath(value: unknown, kind: DeclaredEntrypoint["kind"
   const segments = path.split("/").filter((segment) => segment && segment !== ".");
   if (!segments.length) return null;
   return segments.join("/");
+}
+
+function isValidExportTarget(value: string): boolean {
+  return (
+    normalizeEntrypointPath(value, "exports") !== null || isValidUncheckableExportTarget(value)
+  );
 }
 
 function isValidUncheckableExportTarget(value: string): boolean {

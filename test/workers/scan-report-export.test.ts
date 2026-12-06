@@ -478,6 +478,34 @@ describe("scan report JSON export", () => {
     expect((JSON.parse(malformed.body) as { gateContinuity: unknown }).gateContinuity).toBeNull();
   });
 
+  test("exports re-validated packaging notes and null for scans without them", async () => {
+    const owner = await seedUser();
+    const exported = async (releaseChecks: unknown) => {
+      const scanId = await seedCompletedScan(owner, { summary: { releaseChecks } });
+      const res = await getReport(buildTestApp(mountScans, owner), scanId);
+      expect(res.status).toBe(200);
+      return (JSON.parse(await res.text()) as { releaseChecks: unknown }).releaseChecks;
+    };
+
+    expect(
+      await exported({
+        version: 1,
+        baselineCompared: true,
+        omitted: 0,
+        checks: [
+          { id: "root-file-removed", path: "LICENSE", detail: "gone" },
+          { id: "not-a-check", path: "x", detail: "y" },
+        ],
+      }),
+    ).toEqual({
+      version: 1,
+      baselineCompared: true,
+      omitted: 0,
+      checks: [{ id: "root-file-removed", path: "LICENSE", detail: "gone" }],
+    });
+    expect(await exported(undefined)).toBeNull();
+  });
+
   test("omits an internally inconsistent staged-tarball verdict", async () => {
     const owner = await seedUser();
     const db = createDb(env.DB);

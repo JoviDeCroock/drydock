@@ -14,6 +14,7 @@ const {
   computeDiff,
   runDeterministicFindings,
   summarizeResolvedArtifacts,
+  runReleaseChecks,
   releaseResolvedArtifacts,
   analyzeRelease,
   scoreRisk,
@@ -251,6 +252,7 @@ describe("summarizeResolvedArtifacts", () => {
       declaredRepository: null,
       stagedArtifactSha256: null,
       stagedArtifactDigestVerified: false,
+      releaseChecks: null,
     });
     // Nothing in the facts carries file text: that is the whole point.
     expect(JSON.stringify(facts)).not.toContain(NPM_TOKEN);
@@ -343,6 +345,55 @@ describe("summarizeResolvedArtifacts", () => {
     );
 
     expect(facts.declaredRepository).toBe("https://github.com/acme/pkg");
+  });
+});
+
+describe("runReleaseChecks", () => {
+  test("records nothing for an adapter without release checks", () => {
+    const adapter = makeAdapter();
+    expect(runReleaseChecks(adapter, resolved, computeDiff(resolved), [])).toBeNull();
+  });
+
+  test("a failing runner records nothing instead of failing the scan", () => {
+    const adapter = makeAdapter({
+      releaseChecks: () => {
+        throw new Error("boom");
+      },
+    });
+    expect(runReleaseChecks(adapter, resolved, computeDiff(resolved), [])).toBeNull();
+  });
+
+  test("redacts a full credential-bearing path before clipping it", () => {
+    // The password starts before the 256-character clip and its `@` lands
+    // after it, so clipping first would leave an unredactable credential.
+    const secretPath = `dist/https://deploy:s3cr3tv4lue9${"x".repeat(300)}@example.invalid/x.d.ts`;
+    const adapter = makeAdapter({
+      releaseChecks: () => [{ id: "declared-path-missing", path: secretPath, detail: "gone" }],
+    });
+    const checks = runReleaseChecks(adapter, resolved, computeDiff(resolved), []);
+    expect(JSON.stringify(checks)).not.toContain("s3cr3tv4lue9");
+    expect(checks.checks[0].path.length).toBeLessThanOrEqual(256);
+  });
+
+  test("hands the runner the cited finding paths and bounds its output", () => {
+    let seen = null;
+    const adapter = makeAdapter({
+      releaseChecks: (input) => {
+        seen = input;
+        return [{ id: "root-file-removed", path: "LICENSE\u202e", detail: "gone" }];
+      },
+    });
+    const checks = runReleaseChecks(adapter, resolved, computeDiff(resolved), [
+      { severity: "medium", file: "index.js", evidence: "e", reason: "r" },
+    ]);
+    expect([...seen.findingPaths]).toEqual(["index.js"]);
+    expect(seen.baselineFiles).not.toBeNull();
+    expect(checks).toEqual({
+      version: 1,
+      baselineCompared: true,
+      omitted: 0,
+      checks: [{ id: "root-file-removed", path: "LICENSE", detail: "gone" }],
+    });
   });
 });
 
