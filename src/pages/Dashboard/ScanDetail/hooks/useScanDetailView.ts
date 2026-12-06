@@ -15,9 +15,7 @@ import type { TreeNotice } from "../../../../features/review/ReviewWorkbench";
 import type { ReviewFinding } from "../../../../features/review/types";
 import { useSelectedDiffFile } from "../../../../features/review/useSelectedDiffFile";
 import { scanFilesToFileRecords, selectReleaseTree } from "../diff-helpers";
-import { releaseConsistencyDiverged } from "../ReleaseConsistencyNotice";
 import { buildReleaseVerdict } from "../ReleaseRecommendation";
-import { assistantFlagsRelease } from "../ReviewerSummary";
 import type { PersistedSummary } from "../types";
 import { useFindingsWithDiff } from "./useFindingsWithDiff";
 import { useScanFileContent } from "./useScanFileContent";
@@ -185,20 +183,6 @@ export function useScanDetailView(model: ScanDetailModelInstance) {
     });
   });
 
-  // Open the advisory group when it carries context worth reading. Its title
-  // stays quiet; repeating every nested section name in the summary made the
-  // report header harder to scan than its contents. Source binding and release
-  // memory that agrees with the last approved release are present on nearly
-  // every scan, and the assistant now runs by default, so none of those alone
-  // holds the notes open on a clean release: only diverged release memory or an
-  // assistant reading that flags the release (`assistantFlagsRelease`) does.
-  const reviewNotesOpen = useComputed(
-    () =>
-      assistantFlagsRelease(ai.value) ||
-      releaseConsistencyDiverged(summary.value.releaseConsistency) ||
-      Boolean(verdict.value?.hasSignals),
-  );
-
   // AI findings carry no file anchor, and a finding can name a file the
   // current comparison does not contain; both fall back to the index.
   const canInspectFinding = (finding: ReviewFinding) =>
@@ -343,7 +327,6 @@ export function useScanDetailView(model: ScanDetailModelInstance) {
     ...fileContent,
     npmStagedPackagesUrl,
     verdict,
-    reviewNotesOpen,
     requireTwoFactor,
     gateReviewFailed,
     decideAction,

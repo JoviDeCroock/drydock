@@ -292,7 +292,10 @@ function ScanReport({ model, view }: SectionProps) {
             </ReviewWorkbench>
           </div>
 
-          <CollapsibleCard title="Review notes" defaultOpen={view.reviewNotesOpen.value}>
+          {/* Open by default: the notes are the evidence behind the verdict. Each
+              section below opens with its own labelled rule, so the card header
+              drops its rule rather than stacking a second hairline over it. */}
+          <CollapsibleCard title="Review notes" defaultOpen rule={false}>
             <div class="px-5 pb-5 pt-4 flex flex-col gap-5">
               <ReleaseVerdictEvidence
                 verdict={verdict}

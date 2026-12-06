@@ -18,12 +18,6 @@ export function releaseConsistencyVariant(
   return consistency.currentFindingCount === 0 ? "empty" : consistency.status;
 }
 
-/** Whether release memory asks for attention: findings new since the last approved release. */
-export function releaseConsistencyDiverged(value: unknown): boolean {
-  const consistency = normalizeReleaseConsistency(value);
-  return Boolean(consistency && releaseConsistencyVariant(consistency) === "diverged");
-}
-
 export function ReleaseConsistencyNotice({
   value,
   approvedContextCount = 0,

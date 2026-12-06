@@ -161,12 +161,15 @@ export function CollapsibleCard({
   title,
   aside,
   defaultOpen = false,
+  rule = true,
   class: className,
   children,
 }: {
   title: ComponentChildren;
   aside?: ComponentChildren;
   defaultOpen?: boolean;
+  /** Off when the body opens with its own SectionLabel, whose rule would stack under this one. */
+  rule?: boolean;
   class?: string;
   children: ComponentChildren;
 }) {
@@ -178,6 +181,7 @@ export function CollapsibleCard({
         <summary class="list-none cursor-pointer px-5 py-4 transition-colors hover:bg-surface-2">
           <SectionLabel
             as="h2"
+            rule={rule}
             aside={aside ? <span class="flex items-center gap-2">{aside}</span> : undefined}
           >
             <span

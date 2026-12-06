@@ -49,7 +49,7 @@ Multiset of `(ruleId, severity, file)` over rule findings. `line` and `evidence`
 | Scan summary | `summary.releaseConsistency` in `summaryJson` (no migration); returned on `ScanResult`; included in the digested report payload |
 | `report.json` export | Optional additive field, `null` for scans that predate it; `drydock.report.v2` omits `priorScanId` and `decidedAt` (`server/lib/scan/report-export.ts`) |
 | Email / Slack | Lead with release-delta risk, not artifact risk, and say whether the profile matches, is a subset of, or diverged from the prior approved release |
-| UI `diverged` | Warn `Alert` ("N findings are new since the last approved release"); the only emphasized variant and the only one that opens review notes on its own |
+| UI `diverged` | Warn `Alert` ("N findings are new since the last approved release"); the only emphasized variant |
 | UI `match` / `subset` | Quiet muted line; with zero current findings it switches to "No deterministic findings" wording that says only deterministic checks are compared |
 | UI `none` | Nothing rendered |
 

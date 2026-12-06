@@ -11,25 +11,28 @@ export function SectionLabel({
   children,
   aside,
   as: As,
+  rule = true,
   class: className,
 }: {
   children: ComponentChildren;
   aside?: ComponentChildren;
   as: "h2" | "h3" | "p";
+  /** Off when the content directly below opens with its own SectionLabel rule. */
+  rule?: boolean;
   class?: string;
 }) {
   return (
     <As
       class={cn(
         "font-mono text-[11px] uppercase tracking-[0.1em] text-ink-subtle m-0 flex items-center gap-3",
-        !aside && "after:content-[''] after:flex-1 after:h-px after:bg-border",
+        rule && !aside && "after:content-[''] after:flex-1 after:h-px after:bg-border",
         className,
       )}
     >
       {children}
       {aside ? (
         <>
-          <span aria-hidden class="flex-1 h-px bg-border" />
+          <span aria-hidden class={cn("flex-1", rule && "h-px bg-border")} />
           <span>{aside}</span>
         </>
       ) : null}

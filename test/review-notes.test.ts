@@ -367,7 +367,6 @@ describe("first release", () => {
     expect(verdict.recommendation).toMatchObject({ label: "first release", tone: "neutral" });
     expect(verdict.evidence).toEqual([{ label: "evidence", value: "3 files, all new." }]);
     expect(verdict.releaseChanges).toEqual([]);
-    expect(verdict.hasSignals).toBe(true);
   });
 
   test("a registry error that left no baseline is not called a first release", () => {

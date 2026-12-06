@@ -39,9 +39,6 @@ export interface ReleaseVerdict {
    * qualify every verdict, so they stay beside it whatever file is open.
    */
   validity: ArtifactValidityCaveat[];
-  // Whether the evidence says anything beyond "nothing changed and nothing
-  // fired". Drives whether the review notes open by default.
-  hasSignals: boolean;
 }
 
 export function buildReleaseVerdict({
@@ -123,7 +120,6 @@ export function buildReleaseVerdict({
   );
   const findingTotal = Object.values(severityCounts).reduce((sum, count) => sum + (count ?? 0), 0);
   const releaseFindingIds = new Set(changedFindings.map((finding) => finding.id));
-  const manifest = summary.packageJsonDiff;
 
   return {
     recommendation,
@@ -136,14 +132,6 @@ export function buildReleaseVerdict({
     findingTotal,
     severityIncludesContext: detail.findings.some((finding) => !releaseFindingIds.has(finding.id)),
     validity: artifactValidityCaveats(detail, summary),
-    hasSignals:
-      baselineComparisonSkipped ||
-      // Nothing to compare against is itself the thing to read about.
-      firstRelease ||
-      releaseFindingCount > 0 ||
-      Boolean(manifest?.scripts.length) ||
-      Boolean(manifest?.dependencies.length) ||
-      (!firstRelease && Boolean(manifest?.entrypointsChanged)),
   };
 }
 

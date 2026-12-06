@@ -1,7 +1,6 @@
 import type { ComponentChildren, FunctionComponent, VNode } from "preact";
 import { describe, expect, test } from "vitest";
 import {
-  assistantFlagsRelease,
   matchedDeterministicAssessments,
   ReviewerSummary,
   reviewerSummaryVisible,
@@ -59,43 +58,6 @@ describe("reviewerSummaryVisible", () => {
 
   test("renders nothing when there is no review at all", () => {
     expect(reviewerSummaryVisible(null)).toBe(false);
-  });
-});
-
-describe("assistantFlagsRelease", () => {
-  const clean: DisplayedAiResult = {
-    kind: "complete",
-    model: "@cf/moonshotai/kimi-k2.7-code",
-    summary: "Routine patch release.",
-    risk: "low",
-    releaseAssessment: "nothing_unusual",
-    findings: [],
-    requiresManualReview: false,
-    deterministicAssessments: [],
-  };
-
-  test("a clean reading does not hold the review notes open", () => {
-    // The assistant runs by default, so its presence alone would open the
-    // notes on every clean release.
-    expect(assistantFlagsRelease(clean)).toBe(false);
-  });
-
-  test("a reading that flags the release opens them", () => {
-    expect(assistantFlagsRelease({ ...clean, requiresManualReview: true })).toBe(true);
-    expect(assistantFlagsRelease({ ...clean, releaseAssessment: "suspicious" })).toBe(true);
-    expect(assistantFlagsRelease({ ...clean, releaseAssessment: "review_recommended" })).toBe(true);
-  });
-
-  test("an attempted review that could not complete opens them; a disabled one does not", () => {
-    const unavailable: DisplayedAiResult = {
-      kind: "unavailable",
-      model: "@cf/moonshotai/kimi-k2.7-code",
-      summary: "AI review failed; deterministic findings remain available.",
-      status: "unavailable",
-    };
-    expect(assistantFlagsRelease(unavailable)).toBe(true);
-    expect(assistantFlagsRelease({ ...unavailable, model: null })).toBe(false);
-    expect(assistantFlagsRelease(null)).toBe(false);
   });
 });
 
