@@ -436,6 +436,41 @@ describe("scan pipeline baseline selection", () => {
     );
   });
 
+  test("records packaging notes on the summary and report without touching risk", async () => {
+    const manifest = { name: "@scope/pkg", version: "2.0.0-beta.3", types: "dist/index.d.ts" };
+    sandboxMock.downloadInSandbox.mockResolvedValue({
+      files: [
+        {
+          path: "package.json",
+          size: 96,
+          sha256: "staged-pkg",
+          flags: [],
+          textSample: JSON.stringify(manifest),
+        },
+      ],
+      packageJson: manifest,
+    });
+
+    const result = await runScanPipeline(baseContext, npmAdapter, {
+      scanId: "scan_release_checks",
+      stageId: "stage-beta-123",
+      organizationId: "org_1",
+    });
+
+    const persisted = dbMock.persistScan.mock.calls[0]?.[1];
+    expect(persisted.summary.releaseChecks).toMatchObject({
+      version: 1,
+      checks: [{ id: "declared-path-missing", path: "dist/index.d.ts" }],
+    });
+    expect(result.ruleFindings.map((finding) => finding.file)).not.toContain("dist/index.d.ts");
+    const report = JSON.parse(
+      await baseContext.env.ARTIFACTS.get(persisted.artifacts.reportArtifactKey).then((o) =>
+        o.text(),
+      ),
+    );
+    expect(report.releaseChecks).toEqual(persisted.summary.releaseChecks);
+  });
+
   test("marks scans placed with a gate context as attested", async () => {
     const result = await runScanPipeline(baseContext, npmAdapter, {
       scanId: "scan_envelope_attested",

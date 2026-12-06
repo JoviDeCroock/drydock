@@ -14,6 +14,7 @@ const {
   computeDiff,
   runDeterministicFindings,
   summarizeResolvedArtifacts,
+  runReleaseChecks,
   releaseResolvedArtifacts,
   analyzeRelease,
   scoreRisk,
@@ -251,6 +252,7 @@ describe("summarizeResolvedArtifacts", () => {
       declaredRepository: null,
       stagedArtifactSha256: null,
       stagedArtifactDigestVerified: false,
+      releaseChecks: null,
     });
     // Nothing in the facts carries file text: that is the whole point.
     expect(JSON.stringify(facts)).not.toContain(NPM_TOKEN);
@@ -343,6 +345,43 @@ describe("summarizeResolvedArtifacts", () => {
     );
 
     expect(facts.declaredRepository).toBe("https://github.com/acme/pkg");
+  });
+});
+
+describe("runReleaseChecks", () => {
+  test("records nothing for an adapter without release checks", () => {
+    const adapter = makeAdapter();
+    expect(runReleaseChecks(adapter, resolved, computeDiff(resolved), [])).toBeNull();
+  });
+
+  test("a failing runner records nothing instead of failing the scan", () => {
+    const adapter = makeAdapter({
+      releaseChecks: () => {
+        throw new Error("boom");
+      },
+    });
+    expect(runReleaseChecks(adapter, resolved, computeDiff(resolved), [])).toBeNull();
+  });
+
+  test("hands the runner the cited finding paths and bounds its output", () => {
+    let seen = null;
+    const adapter = makeAdapter({
+      releaseChecks: (input) => {
+        seen = input;
+        return [{ id: "root-file-removed", path: "LICENSE\u202e", detail: "gone" }];
+      },
+    });
+    const checks = runReleaseChecks(adapter, resolved, computeDiff(resolved), [
+      { severity: "medium", file: "index.js", evidence: "e", reason: "r" },
+    ]);
+    expect([...seen.findingPaths]).toEqual(["index.js"]);
+    expect(seen.baselineFiles).not.toBeNull();
+    expect(checks).toEqual({
+      version: 1,
+      baselineCompared: true,
+      omitted: 0,
+      checks: [{ id: "root-file-removed", path: "LICENSE", detail: "gone" }],
+    });
   });
 });
 

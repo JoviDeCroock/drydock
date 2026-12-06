@@ -207,6 +207,9 @@ export async function runScanPipeline<TInput, TBroker extends AdapterBroker>(
       pipelineStartedAtMs,
       env,
       source: input.source,
+      releaseCheckCount: facts.releaseChecks
+        ? facts.releaseChecks.checks.length + facts.releaseChecks.omitted
+        : 0,
     });
 
     return result;

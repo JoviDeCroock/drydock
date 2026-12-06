@@ -42,7 +42,7 @@ Analytics Engine counters measure review work, reviewer health, feedback, whethe
 | --- | --- | --- | --- |
 | `publication.discrepancy` | Publication monitor; first-created alert | status, observation reason (`""` if none, e.g. `ai_flagged_without_decision`) | 0 |
 | `scan.queued` | `POST /api/v1/scans`, discovery, gate runner | source | 0 |
-| `scan.completed` | `recordCompletion` | source, release risk, artifact risk, context risk | duration, rule findings, AI findings |
+| `scan.completed` | `recordCompletion` | source, release risk, artifact risk, context risk | duration, rule findings, AI findings, release checks ([`release-checks.md`](./release-checks.md)) |
 | `scan.failed` | `executeScanJob`, gate runner; terminal failure only | source, error code | duration |
 | `scan.discarded` | `executeScanJob`; queued work retired before execution | source, reason | duration |
 | `scan.decided` | Both decision paths; per review in batches | decision, release risk, artifact risk, via | human time-to-decision |

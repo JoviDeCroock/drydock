@@ -1,3 +1,4 @@
+import { normalizeReleaseChecks } from "../release-checks";
 import { isRecord } from "../platform/guards";
 import type { getScan } from "../../db/scans";
 import { parsePersistedAiReview } from "../ai-review/contract";
@@ -82,6 +83,10 @@ export function buildReportExport(detail: ScanDetail) {
     // data. Verdict and both digests only: a public share serves these same
     // bytes, so the gate's identity stays in the authenticated receipt.
     gateContinuity: exportGateContinuity(normalizeGateContinuity(summary.gateContinuity)),
+    // Advisory packaging notes (`docs/release-checks.md`). Additive and
+    // optional: scans that predate them, non-npm scans, and malformed data
+    // export null. Paths and server-written sentences only.
+    releaseChecks: normalizeReleaseChecks(summary.releaseChecks),
     aiReview: extractAiReview(scan.aiJson),
     riskSummary: detail.riskSummary ?? null,
     // Advisory release-memory signal. Additive + optional: scans that predate

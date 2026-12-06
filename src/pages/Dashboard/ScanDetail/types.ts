@@ -40,6 +40,8 @@ export interface PersistedSummary {
   // Advisory gate-continuity record; re-validated through
   // `normalizeGateContinuity` before it is rendered.
   gateContinuity?: unknown;
+  // Advisory packaging notes; re-validated through `normalizeReleaseChecks`.
+  releaseChecks?: unknown;
 }
 
 export type PersistedFinding = PersistedScanDetail["findings"][number];

@@ -1,3 +1,4 @@
+import { npmReleaseChecks } from "./release-checks";
 import { normalizeRegistryUrl } from "./connection";
 import { isValidLegacyNpmPackageName } from "./registry";
 import type { NpmStagedDetails } from "./staged-publishes";
@@ -17,6 +18,7 @@ export const npmAdapter: PackageAdapter<NpmAdapterInput, NpmBroker> = {
   // annotation falls back to Python patterns for a `.py` file (a node-gyp
   // script), which is not the set that produced the finding.
   codePatternSet: "javascript",
+  releaseChecks: npmReleaseChecks,
 
   parseInput(raw: unknown): NpmAdapterInput {
     if (!raw || typeof raw !== "object") {

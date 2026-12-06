@@ -23,6 +23,7 @@ import {
   emitOperationalEvent,
 } from "../platform/observability";
 import { recordProductEvent } from "../analytics";
+import { buildReleaseChecks, type ReleaseChecks } from "../release-checks";
 import {
   computeReleaseConsistency,
   noneReleaseConsistency,
@@ -115,6 +116,12 @@ export interface ArtifactFacts {
    */
   stagedArtifactSha256: string | null;
   stagedArtifactDigestVerified: boolean;
+  /**
+   * Advisory packaging notes, computed over the raw artifacts and bounded at
+   * this boundary. Null when the adapter has no release checks or they failed;
+   * never an input to risk, findings, or a decision.
+   */
+  releaseChecks: ReleaseChecks | null;
 }
 
 export interface DeterministicFindings {
@@ -220,6 +227,7 @@ export function summarizeResolvedArtifacts<TInput, TBroker extends AdapterBroker
   adapter: PackageAdapter<TInput, TBroker>,
   adapterInput: TInput,
   resolved: ResolvedArtifacts,
+  releaseChecks: ReleaseChecks | null = null,
 ): ArtifactFacts {
   const { staged, baseline } = resolved;
   return {
@@ -243,7 +251,41 @@ export function summarizeResolvedArtifacts<TInput, TBroker extends AdapterBroker
     ),
     stagedArtifactSha256: adapter.stagedArtifactSha256?.(staged.details) ?? null,
     stagedArtifactDigestVerified: adapter.stagedArtifactDigestVerified?.(staged.details) ?? false,
+    releaseChecks,
   };
+}
+
+// Pure: the adapter's advisory packaging checks. Runs after deterministic
+// findings so a path a finding already cites is not repeated, and before the
+// raw artifacts are released. A failure records no checks rather than failing
+// the scan: the checks are advisory.
+export function runReleaseChecks<TInput, TBroker extends AdapterBroker>(
+  adapter: PackageAdapter<TInput, TBroker>,
+  resolved: ResolvedArtifacts,
+  diff: ComputedDiff,
+  ruleFindings: Finding[],
+): ReleaseChecks | null {
+  if (!adapter.releaseChecks) return null;
+  const { staged, baseline } = resolved;
+  const baselineCompared = Boolean(baseline.artifact) && !baseline.baseline.comparisonSkipped;
+  try {
+    const checks = adapter.releaseChecks({
+      stagedFiles: staged.artifact.files,
+      baselineFiles: baselineCompared ? (baseline.artifact?.files ?? null) : null,
+      stagedManifest: staged.artifact.manifest ?? null,
+      baselineManifest: baselineCompared ? (baseline.artifact?.manifest ?? null) : null,
+      stagedManifestText: diff.stagedManifestText,
+      fileDiff: baselineCompared ? diff.fileDiff : [],
+      findingPaths: new Set(ruleFindings.map((finding) => finding.file)),
+    });
+    return redactJson(buildReleaseChecks(checks, { baselineCompared }));
+  } catch (err) {
+    emitOperationalEvent("warn", "scan.release_checks.failed", {
+      adapterId: adapter.id,
+      error: describeOperationalError(err),
+    });
+    return null;
+  }
 }
 
 // Drop the unredacted file records of both package sides once findings have run
@@ -304,7 +346,8 @@ export async function analyzeRelease<TInput, TBroker extends AdapterBroker>(
   const resolved = await resolveBaseline(adapter, ctx, adapterInput, broker);
   const diff = computeDiff(resolved);
   const findings = runDeterministicFindings(adapter, resolved, diff, await extraFindings(resolved));
-  const facts = summarizeResolvedArtifacts(adapter, adapterInput, resolved);
+  const releaseChecks = runReleaseChecks(adapter, resolved, diff, findings.ruleFindings);
+  const facts = summarizeResolvedArtifacts(adapter, adapterInput, resolved, releaseChecks);
   releaseResolvedArtifacts(resolved);
   // Raw manifest text; only `adapter.runFindings` reads it, and it has run.
   // `findings.redactedStagedManifest` is the redacted form later phases persist.
@@ -521,6 +564,7 @@ export async function persistResults<TInput, TBroker extends AdapterBroker>(
     releaseConsistency: args.releaseConsistency,
     intentEnvelope: args.intentEnvelope,
     gateContinuity: args.gateContinuity,
+    releaseChecks: facts.releaseChecks,
     safety,
   };
   const reportJson = canonicalJson(reportPayload);
@@ -561,6 +605,7 @@ export async function persistResults<TInput, TBroker extends AdapterBroker>(
       releaseConsistency: args.releaseConsistency,
       intentEnvelope: args.intentEnvelope,
       gateContinuity: args.gateContinuity,
+      releaseChecks: facts.releaseChecks,
       safety: result.safety,
     },
     ai: args.aiFindings,
@@ -610,6 +655,8 @@ export interface RecordCompletionArgs {
   pipelineStartedAtMs: number;
   env?: Cloudflare.Env;
   source?: string;
+  /** Advisory packaging notes recorded, including any past the persisted cap. */
+  releaseCheckCount?: number;
 }
 
 // Side-effecting: emit the structured completion observability event plus the
@@ -639,6 +686,7 @@ export async function recordCompletion(args: RecordCompletionArgs): Promise<void
     durationMs,
     ruleFindingCount,
     aiFindingCount,
+    releaseCheckCount: args.releaseCheckCount ?? 0,
   });
 
   emitOperationalEvent("info", "scan.pipeline.completed", {

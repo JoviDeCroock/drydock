@@ -32,6 +32,7 @@ import { GateContextPanel, GateDecisionDialog, GatePackagesPanel } from "./GateD
 import { StageCommandDialogHost } from "./StageCommandDialog";
 import { DiffWorkbench } from "./DiffWorkbench";
 import { IntentEnvelopeSection } from "./IntentEnvelopeSection";
+import { PackagingNotes } from "./PackagingNotes";
 import { PostReleaseNotice } from "./PostReleaseNotice";
 import { RegistryStatusNotice } from "./RegistryStatusNotice";
 import { ReleaseConsistencyNotice } from "./ReleaseConsistencyNotice";
@@ -270,6 +271,13 @@ function ScanReport({ model, view }: SectionProps) {
             }
           />
           <DependencyReadinessNotice model={model} />
+          {view.releaseChecks.value ? (
+            <PackagingNotes
+              releaseChecks={view.releaseChecks.value}
+              diffPaths={diffPaths}
+              onInspect={(path) => view.inspectFile(path)}
+            />
+          ) : null}
 
           <div class="flex flex-col gap-3">
             {detail.scan.packageName ? <VerdictComparison model={model} view={view} /> : null}

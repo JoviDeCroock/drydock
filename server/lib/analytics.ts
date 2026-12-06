@@ -33,6 +33,7 @@ export type AnalyticsEvent =
       durationMs: number;
       ruleFindingCount: number;
       aiFindingCount: number;
+      releaseCheckCount: number;
     }
   | {
       name: "scan.failed";
@@ -314,7 +315,7 @@ function toDataPoint(event: AnalyticsEvent): AnalyticsEngineDataPoint {
         event.organizationId,
         event.ecosystem,
         [event.source, event.releaseRisk, event.artifactRisk, event.contextRisk],
-        [event.durationMs, event.ruleFindingCount, event.aiFindingCount],
+        [event.durationMs, event.ruleFindingCount, event.aiFindingCount, event.releaseCheckCount],
       );
     case "scan.failed":
       return base(

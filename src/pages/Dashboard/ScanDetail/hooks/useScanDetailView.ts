@@ -2,6 +2,7 @@ import { batch, useComputed, useSignal } from "@preact/signals";
 import { useLocation } from "preact-iso";
 import { displayedAiResult, type AiReview } from "../../../../../server/lib/ai-review/types";
 import { normalizeIntentEnvelope } from "../../../../../server/lib/intent-envelope";
+import { normalizeReleaseChecks } from "../../../../../server/lib/release-checks";
 import type { DiffEntry } from "../../../../../server/lib/review";
 import { npmStagedPackagesUrlFor } from "../../../../lib/npm-staged-url";
 import { getDashboardReturnUrl, useQuerySignal } from "../../../../lib/query-state";
@@ -87,6 +88,7 @@ export function useScanDetailView(model: ScanDetailModelInstance) {
   // Older scans have no envelope; the normalizer returns null and the section
   // is simply not rendered.
   const intentEnvelope = useComputed(() => normalizeIntentEnvelope(summary.value.intentEnvelope));
+  const releaseChecks = useComputed(() => normalizeReleaseChecks(summary.value.releaseChecks));
 
   // The diff the scan persisted, against the version it recorded.
   const persistedEntries = useComputed<DiffEntry[]>(() => {
@@ -332,6 +334,7 @@ export function useScanDetailView(model: ScanDetailModelInstance) {
     summary,
     ai,
     intentEnvelope,
+    releaseChecks,
     releaseTree,
     treeNotice,
     diffEntries,
