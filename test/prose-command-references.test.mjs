@@ -93,6 +93,8 @@ function isSourceFile(file) {
 }
 
 function commandReferences(text, { commentsOnly }) {
+  // Every match contains "pnpm", so skip lexing the files that cannot match.
+  if (!text.includes("pnpm")) return [];
   const segments = commentsOnly
     ? tokenizeJs(text, { sourceGoal: "module" })
         .filter((token) => token.type === "comment")
@@ -151,7 +153,8 @@ describe("prose command references", () => {
     expect(unknown, "Source comments name pnpm scripts that package.json does not define.").toEqual(
       [],
     );
-  });
+    // Lexes the whole repository; a loaded CI runner exceeds Vitest's 5s default.
+  }, 30_000);
 
   test("docs/tooling.md documents every package.json script", async () => {
     const scripts = await packageScripts();
