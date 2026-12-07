@@ -161,7 +161,8 @@ describe("prose path references", () => {
 
     const stale = await staleReferences(source, resolve, { commentsOnly: true });
     expect(stale, "Source comments name files that no longer exist.").toEqual([]);
-  });
+    // Lexes every source file; a loaded CI runner exceeds Vitest's 5s default.
+  }, 30_000);
 
   test("recognizes Markdown and dot-directory repository paths", () => {
     const prose = "Read `docs/security-model.md` and `.claude/skills/pre-pr/SKILL.md`.";
