@@ -100,7 +100,8 @@ export function GettingStarted({
             </>
           ) : (
             <>
-              To review private npm staged releases, connect a granular token with{" "}
+              To review private npm staged releases, connect a granular token from an npm account
+              that maintains your packages, with{" "}
               <strong class="font-medium text-ink">Packages and scopes: Read-only</strong> and{" "}
               <strong class="font-medium text-ink">Organizations: No access</strong>. Then run{" "}
               <InlineCode>{STAGE_COMMAND}</InlineCode> from your package directory.{" "}

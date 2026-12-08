@@ -208,7 +208,7 @@ While a review is queued or running, both pages poll on the running-scan cadence
 
 ## npm access settings
 
-Without a valid connection, the token form and a short generic permissions guide stay visible, with validation failures above the form. A valid connection folds them into a collapsed "Rotate token" disclosure so a pending workspace choice is the only open task. Saved metadata sits in the collapsed "Connection details" disclosure; link to npm's token instructions.
+Without a valid connection, the token form and a short generic permissions guide stay visible, with validation failures above the form. A valid connection folds them into a collapsed "Rotate token" disclosure so a pending workspace choice is the only open task. A validated connection states the npm account its token belongs to (stored `whoami`) above those disclosures, because npm lists stages by that account's maintainer rights; saved metadata sits in the collapsed "Connection details" disclosure; link to npm's token instructions.
 
 ## Large diffs
 

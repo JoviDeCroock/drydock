@@ -1,5 +1,10 @@
 import { afterEach, expect, test, vi } from "vitest";
-import { NpmConnectionModel, npmConnectionNotice } from "../src/models/npm-connection";
+import {
+  NpmConnectionModel,
+  npmConnectionAccount,
+  npmConnectionNotice,
+  npmConnectionScope,
+} from "../src/models/npm-connection";
 import { setActiveOrganizationId } from "../src/models/active-organization";
 
 let model: InstanceType<typeof NpmConnectionModel> | null = null;
@@ -172,4 +177,17 @@ test("the dashboard gets one npm notice, joining a pending workspace choice to a
   expect(npmConnectionNotice(pending, false)).toBeNull();
   expect(npmConnectionNotice(connection as never, true)).toBeNull();
   expect(npmConnectionNotice(null, true)).toBeNull();
+});
+
+test("only a validated connection names the npm account its token authenticates as", () => {
+  const withAccount = (validationStatus: string, capabilitiesJson: unknown) =>
+    ({ ...connection, validationStatus, capabilitiesJson }) as never;
+  const valid = withAccount("valid", { whoami: "release-maintainer" });
+  expect(npmConnectionAccount(valid)).toBe("release-maintainer");
+  expect(npmConnectionScope(valid)).toBe("@release-maintainer");
+  // A stale record of a token that no longer validates names no one.
+  expect(npmConnectionAccount(withAccount("invalid", { whoami: "release-maintainer" }))).toBeNull();
+  expect(npmConnectionAccount(withAccount("valid", { whoami: "" }))).toBeNull();
+  expect(npmConnectionAccount(withAccount("valid", null))).toBeNull();
+  expect(npmConnectionScope(null)).toBeNull();
 });
