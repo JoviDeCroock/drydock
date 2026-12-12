@@ -1,9 +1,9 @@
 # Dependency review (evidence-based cooldown)
 
 The Drydock GitHub App posts **Drydock dependency review** on same-repository
-PRs from people and bots. Instead of delaying every update like pnpm or
-Renovate `minimumReleaseAge` or uv `exclude-newer`, the check can pass an
-npm or PyPI update immediately when Drydock reads the full diff and finds no
+PRs from people and bots. Release-age settings such as `minimumReleaseAge`
+in Renovate and pnpm, or `exclude-newer` in uv, delay updates by age. Drydock
+can pass an npm or PyPI update immediately when it reads the full diff and finds no
 new capability. By default, new capabilities and young packages added to the
 lockfile need approval from someone with write access to the repository.
 When evidence is incomplete, a three-day age fallback applies unless another
