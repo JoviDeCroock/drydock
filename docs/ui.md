@@ -36,6 +36,8 @@ Visual rules (type, color, glyphs, states) live in [design.md](./design.md). Lin
 
 The homepage accepts a public npm name, including a scoped package, and opens the existing package-only route. The resolver selects the suggested version pair. The full diff form remains available for version selection, other ecosystems and previews. Publisher setup and dependency PR links follow the report. The [setup counter](./product-analytics.md#public-setup-choices) records only explicit choices.
 
+The Worker serves `/register` and `/login` from their index assets without a browser redirect. Both use an empty app shell. The browser renders the form from the current URL so links between registration, login and password reset carry the validated return destination from the first paint of the form.
+
 ## Primitives
 
 Prefer `src/components/` before one-off classes.

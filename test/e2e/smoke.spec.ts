@@ -170,6 +170,29 @@ test("a public npm comparison offers both setup paths and preserves the pair thr
   expect(errors).toEqual([]);
 });
 
+test("direct auth visits keep the comparison through sign in and password reset links", async ({
+  page,
+}) => {
+  await page.route("**/api/auth/config", (route) =>
+    route.fulfill({ json: { githubSignIn: false, emailVerification: true, passwordReset: true } }),
+  );
+  const query = "?returnTo=" + encodeURIComponent("/diff/@scope/pkg/1.0.0/1.1.0");
+  await page.goto("/register" + query + "&setup=npm");
+  const signIn = page.getByRole("link", { name: "Sign in", exact: true });
+  await expect(signIn).toHaveAttribute("href", "/login" + query);
+  await signIn.click();
+  await expect(page).toHaveURL("/login" + query);
+  await page.reload();
+  await expect(page.getByRole("link", { name: "Create an account" })).toHaveAttribute(
+    "href",
+    "/register" + query,
+  );
+  await expect(page.getByRole("link", { name: "Forgot password?" })).toHaveAttribute(
+    "href",
+    "/forgot-password" + query,
+  );
+});
+
 test("homepage copy and metadata stay consistent across hydration and client navigation", async ({
   page,
 }) => {
@@ -198,6 +221,16 @@ test("homepage copy and metadata stay consistent across hydration and client nav
       "href",
       "/diff",
     );
+    if (await page.evaluate(() => matchMedia("(min-width: 768px)").matches)) {
+      const bar = page.getByRole("img", { name: "3 findings: 2 critical, 1 medium" });
+      await expect(bar).toBeVisible();
+      const [width, critical, medium] = await bar.evaluate((el) => [
+        el.getBoundingClientRect().width,
+        ...Array.from(el.children, (segment) => segment.getBoundingClientRect().width),
+      ]);
+      expect(critical).toBeCloseTo((2 * width) / 3, 1);
+      expect(medium).toBeCloseTo(width / 3, 1);
+    }
     await expect(page).toHaveTitle(
       "Drydock Package Review: See what changed in the package your users will install",
     );
