@@ -2,8 +2,6 @@ import { DISCOVERY_GUIDE_PATHS, INCIDENT_CASE_PATHS } from "./public-content-rou
 
 const HYDRATED_PRERENDER_ROUTES = [
   "/",
-  "/login",
-  "/register",
   "/docs",
   "/agents",
   "/privacy",
@@ -14,7 +12,12 @@ const HYDRATED_PRERENDER_ROUTES = [
   ...INCIDENT_CASE_PATHS,
 ] as const;
 
-const DASHBOARD_SHELL_ROUTES = [
+// Auth links depend on the validated returnTo query. A static form exposes
+// bare links before the client loads, and hydration retains those hrefs.
+export const AUTH_SHELL_ROUTES = ["/login", "/register"] as const;
+
+const APP_SHELL_ROUTES = [
+  ...AUTH_SHELL_ROUTES,
   "/dashboard",
   "/dashboard/account",
   "/dashboard/invite",
@@ -23,8 +26,6 @@ const DASHBOARD_SHELL_ROUTES = [
 ] as const;
 
 export const ADDITIONAL_PRERENDER_ROUTES = [
-  "/login",
-  "/register",
   "/docs",
   "/agents",
   "/privacy",
@@ -36,19 +37,19 @@ export const ADDITIONAL_PRERENDER_ROUTES = [
   "/benchmarks/shai-hulud-nx",
   ...DISCOVERY_GUIDE_PATHS,
   ...INCIDENT_CASE_PATHS,
-  ...DASHBOARD_SHELL_ROUTES,
+  ...APP_SHELL_ROUTES,
 ] as const;
 
 export function isHydratedPrerenderRoute(pathname: string) {
   return routeIncludes(HYDRATED_PRERENDER_ROUTES, pathname);
 }
 
-export function isDashboardShellRoute(pathname: string) {
-  return routeIncludes(DASHBOARD_SHELL_ROUTES, pathname);
+export function isAppShellRoute(pathname: string) {
+  return routeIncludes(APP_SHELL_ROUTES, pathname);
 }
 
 export function isGeneratedIndexRoute(pathname: string) {
-  return isHydratedPrerenderRoute(pathname) || isDashboardShellRoute(pathname);
+  return isHydratedPrerenderRoute(pathname) || isAppShellRoute(pathname);
 }
 
 function routeIncludes(routes: readonly string[], pathname: string) {

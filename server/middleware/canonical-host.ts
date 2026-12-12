@@ -2,6 +2,7 @@ import type { Context, MiddlewareHandler } from "hono";
 import { isPackageDiffDetailPath, rewritePackageDiffMetadata } from "../lib/public-diff/page";
 import { recordProductEvent } from "../lib/analytics";
 import type { Bindings, Variables } from "../types";
+import { AUTH_SHELL_ROUTES } from "../../src/lib/prerender-routes";
 import { DISCOVERY_GUIDE_PATHS, INCIDENT_CASE_PATHS } from "../../src/lib/public-content-routes";
 
 type AppEnv = { Bindings: Bindings; Variables: Variables };
@@ -10,6 +11,7 @@ const CANONICAL_HOSTNAME = "drydock.org";
 const LEGACY_HOSTNAME = "drydock.resynapse.dev";
 const WWW_HOSTNAME = "www.drydock.org";
 const CANONICAL_STATIC_PATHS = new Set<string>([
+  ...AUTH_SHELL_ROUTES,
   "/diff",
   "/docs",
   "/agents",

@@ -32,10 +32,6 @@ const PUBLIC_ARTICLE_PATHS = [
 describe("isPrerenderedRoute", () => {
   it("matches generated public prerender pages with or without canonical trailing slashes", () => {
     expect(isPrerenderedRoute("/")).toBe(true);
-    expect(isPrerenderedRoute("/login")).toBe(true);
-    expect(isPrerenderedRoute("/login/")).toBe(true);
-    expect(isPrerenderedRoute("/register")).toBe(true);
-    expect(isPrerenderedRoute("/register/")).toBe(true);
     expect(isPrerenderedRoute("/docs")).toBe(true);
     expect(isPrerenderedRoute("/docs/")).toBe(true);
     expect(isPrerenderedRoute("/agents")).toBe(true);
@@ -47,6 +43,17 @@ describe("isPrerenderedRoute", () => {
       expect(isPrerenderedRoute(`${path}/`)).toBe(true);
     }
   });
+
+  it.each(["/login", "/register"])(
+    "keeps query-dependent links out of the %s shell",
+    async (path) => {
+      for (const url of [path, path + "/"]) {
+        expect(isGeneratedIndexRoute(url)).toBe(true);
+        expect(isPrerenderedRoute(url)).toBe(false);
+        expect(await prerender({ url })).toEqual({ html: "", links: new Set() });
+      }
+    },
+  );
 
   it("matches generated dashboard shell pages with or without canonical trailing slashes", () => {
     expect(isGeneratedIndexRoute("/dashboard")).toBe(true);
@@ -74,6 +81,8 @@ describe("isPrerenderedRoute", () => {
     expect(result.html).toMatch(/<a\b[^>]*href="\/diff"[^>]*>Diff a package<\/a>/);
     expect(result.html).toContain(homePageSeo.description);
     expect(result.html).toContain("Public npm package");
+    expect(result.html).toContain("3 findings: 2 critical, 1 medium");
+    expect(result.html).not.toMatch(/<[^>]+\sstyle=/i);
     expect(result.html).toContain("Compare latest releases");
     expect(result.html).not.toContain("Workflow Gate");
     expect(result.html).not.toContain("Stage Watchtower");

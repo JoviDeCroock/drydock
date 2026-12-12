@@ -58,6 +58,15 @@ describe("public comparison setup choices", () => {
     const points: AnalyticsEngineDataPoint[] = [];
     const analyticsEnv = {
       ...assetEnv,
+      // Built index assets redirect bare auth paths before a page loads.
+      ASSETS: assetsBinding(async (request) => {
+        const url = new URL(request.url);
+        if (url.pathname === "/register") {
+          url.pathname += "/";
+          return Response.redirect(url, 307);
+        }
+        return new Response("page");
+      }),
       PRODUCT_ANALYTICS: {
         writeDataPoint: (point: AnalyticsEngineDataPoint) => points.push(point),
       },
@@ -127,6 +136,18 @@ describe("canonical domain routing", () => {
 
     expect(res.status).toBe(200);
     expect(await res.text()).toBe("asset:/docs/?from=search");
+  });
+
+  test.each(["login", "register"])("serves /%s without dropping its return query", async (page) => {
+    const query = "?returnTo=%2Fdiff%2F%40scope%2Fpkg%2F1%2F2";
+    const canonical = `https://drydock.org/${page}${query}`;
+    const res = await fetchWorker(canonical, assetEnv);
+    expect(res.status).toBe(200);
+    expect(await res.text()).toBe(`asset:/${page}/${query}`);
+
+    const slash = await fetchWorker(`https://drydock.org/${page}/${query}`, assetEnv);
+    expect(slash.status).toBe(308);
+    expect(slash.headers.get("Location")).toBe(canonical);
   });
 
   test("serves the agent guide at its self-canonical no-slash URL", async () => {

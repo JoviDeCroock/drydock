@@ -7,7 +7,7 @@ import { ScopedRoute } from "./features/routing/ScopedRoute";
 import { applyActiveOrganizationFromUrl } from "./models/active-organization";
 import { extractPrerenderHead, getPageSeoMetadata } from "./lib/seo";
 import {
-  isDashboardShellRoute,
+  isAppShellRoute,
   isGeneratedIndexRoute,
   isHydratedPrerenderRoute,
 } from "./lib/prerender-routes";
@@ -141,7 +141,7 @@ if (typeof window !== "undefined") {
 export async function prerender(data: Record<string, unknown>) {
   const prerenderUrl = typeof data.url === "string" ? data.url : location.pathname;
   const pathname = new URL(prerenderUrl, "http://localhost").pathname;
-  if (isDashboardShellRoute(pathname)) return emptyAppShell();
+  if (isAppShellRoute(pathname)) return emptyAppShell();
 
   const result = await ssr(<App {...data} />);
   const extractedHead = extractPrerenderHead();

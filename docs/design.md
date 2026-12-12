@@ -279,7 +279,7 @@ The only chart in v1 (`src/components/SeverityBar.tsx`).
 | Bar | One element, `8px` tall, `4px` radius, `overflow: hidden`, `--bg-elev-2`; max `480px` centered, else `100%`. |
 | Order | `critical → high → medium → low → info → ok`, solid tokens. |
 | Tiers | `high` = `--danger` at `opacity: 0.78`; `info` = `--info` at `opacity: 0.5`. |
-| Widths | Percentage of findings; zero buckets are `width: 0`. |
+| Widths | Flex growth follows each nonzero count. Set it on the DOM element at mount because CSP blocks inline style attributes in generated HTML. |
 | Labels | `findings by severity` mono label left; `N total` mono `11px / --fg-subtle` right. |
 | Legend | Mono `10px / 0.1em uppercase / --fg-subtle`; per non-zero bucket an `8px×8px` square + `severity · count`. |
 
