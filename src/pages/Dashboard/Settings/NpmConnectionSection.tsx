@@ -3,7 +3,11 @@ import { Select } from "../../../components/Select";
 import { type ReadonlySignal, useModel, useSignal, useComputed } from "@preact/signals";
 import { Show } from "@preact/signals/utils";
 import { formatDateTimeExact } from "../../../lib/format";
-import { NpmConnectionModel, type PublicNpmConnection } from "../../../models/npm-connection";
+import {
+  NpmConnectionModel,
+  npmConnectionAccount,
+  type PublicNpmConnection,
+} from "../../../models/npm-connection";
 import { Alert } from "../../../components/Alert";
 import { Badge } from "../../../components/Badge";
 import { Button } from "../../../components/Button";
@@ -101,6 +105,7 @@ export function NpmConnectionSection({
         <Show<PublicNpmConnection | null> when={npm.connection}>
           {(connection) => (
             <div class="flex flex-col gap-4 border-t border-border pt-4">
+              <NpmAccountNote account={npmConnectionAccount(connection)} />
               <Show when={rotationFolded}>
                 <details class="group/rotate min-w-0">
                   <summary class="cursor-pointer list-none text-[13px] text-ink-muted hover:text-ink focus-visible:outline-accent">
@@ -359,7 +364,8 @@ function NpmTokenScopeGuide() {
     <Muted class="text-[13px] m-0 max-w-[680px]">
       Use a granular access token with <span class="text-ink">Read-only</span> access to the
       packages or scopes you want to review. Set <span class="text-ink">Organizations</span> to{" "}
-      <span class="text-ink">No access</span>.{" "}
+      <span class="text-ink">No access</span>. Create it from an npm account that maintains every
+      package you want reviewed.{" "}
       <a
         class="underline"
         href="https://docs.npmjs.com/creating-and-viewing-access-tokens/"
@@ -369,6 +375,19 @@ function NpmTokenScopeGuide() {
         Create a token
       </a>
     </Muted>
+  );
+}
+
+// npm lists stages by the token account's maintainer rights, not by the
+// token's package selection, so this account bounds what Drydock can review.
+// It is often a person's account rather than the team's publishing bot.
+function NpmAccountNote({ account }: { account: string | null }) {
+  if (!account) return null;
+  return (
+    <p class="m-0 text-[13px] leading-[1.55] text-ink-muted max-w-[680px]">
+      Token belongs to npm account <span class="font-mono text-ink">{account}</span>. Drydock sees
+      staged releases only for packages this account maintains on npm.
+    </p>
   );
 }
 

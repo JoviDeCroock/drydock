@@ -429,7 +429,9 @@ export default function DocsPage() {
                     stage and <InlineCode>Organizations: No access</InlineCode>. A scoped package
                     like <InlineCode>@nanostores/i18n</InlineCode> is covered by selecting the{" "}
                     <InlineCode>@nanostores</InlineCode> scope there; the Organizations permission
-                    is for member and settings management, which Drydock never reads.
+                    is for member and settings management, which Drydock never reads. Create the
+                    token from an npm account that maintains every package you stage: npm lists a
+                    stage only to its package&apos;s maintainers.
                   </>,
                   <>
                     Open <InlineCode>Organization settings → npm access</InlineCode> and paste the
