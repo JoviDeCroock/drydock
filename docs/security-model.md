@@ -65,7 +65,7 @@ Hono registration order makes mounts above the session guard anonymous (`server/
 6. A share card never triggers analysis: on a cache miss it renders name and version with no numbers. Names and versions are XML-escaped, stripped of control characters and bidi overrides, and width-fitted.
 7. `pkg.pr.new` egress goes through the strict parser in `src/lib/pkg-pr-new.ts`: only `https://pkg.pr.new` (exact host, no port, credentials, query, or fragment) with a canonical `owner/repo/name@ref` path. `fetchPkgPrNewTarballStream` accepts no token option. Preview bytes never enter the shared colo tarball cache; results with a preview side are cached at most 15 minutes.
 8. `/api/public/v1/package-diff/atpm-stage` redirects browsers and returns JSON to API callers; it persists no staged record or link-resolution event and creates no session. Requiring a session would gate a diff of public bytes at the one moment it matters, before publication.
-9. Public pages carry no visitor analytics; the only event is `public_diff.viewed` with the package name ([product analytics](./product-analytics.md)).
+9. [Public analytics](./product-analytics.md) count package comparisons and setup choices without visitor IDs.
 
 |Registry provenance|Endpoint|Bounds / owner|
 |---|---|---|

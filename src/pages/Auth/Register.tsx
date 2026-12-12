@@ -123,8 +123,7 @@ export default function RegisterPage() {
       <Card class="flex flex-col gap-4">
         <h1 class="text-2xl font-semibold tracking-[-0.015em] m-0">Create account</h1>
         <Muted class="text-[13px] m-0">
-          Create a workspace, connect npm or a GitHub gate, and review held releases before they go
-          live.
+          Save package comparisons and review your next release before it goes live.
         </Muted>
 
         <SocialSignIn

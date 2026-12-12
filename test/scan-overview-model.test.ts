@@ -15,6 +15,8 @@ const HOUR_MS = 60 * 60 * 1000;
 function overview(partial: Partial<ScanOverview> = {}): ScanOverview {
   return {
     totalScans: 12,
+    hasPrepublishScan: true,
+    hasPublishedNpmReview: false,
     windowDays: 30,
     waiting: { count: 3, oldestCompletedAt: new Date(NOW - 5 * HOUR_MS).toISOString() },
     validating: { count: 2, reviewReady: 1 },

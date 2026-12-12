@@ -4,6 +4,7 @@ import type { DependencyReview } from "../../models/dependency-review";
 
 export {
   HOLD_REASON_TEXT,
+  comparisonSummary,
   dependencyAddedText,
   holdReasonPhrases,
   REPINNED_TEXT,

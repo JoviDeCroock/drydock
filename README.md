@@ -2,7 +2,7 @@
 
 Drydock is pre-publish package security for maintainers. It reviews the exact npm, PyPI, or VS Code artifact before publication, compares it with a tag-aware published baseline, runs deterministic supply-chain checks, sends changed-file evidence to an advisory Cloudflare Workers AI reviewer (on by default, with a per-organization killswitch), and saves a review report.
 
-It has two release modes with different authority. With **Workflow Gate — enforced**, a GitHub deployment-protection rule holds the configured protected publish job until you approve or reject it in Drydock. **Stage Watchtower — advisory** reviews and records npm staged artifacts, while npm maintainers independently approve or reject them and can still publish manually. Drydock never publishes and never collects npm approval codes.
+Try a [public package comparison](https://drydock.org/diff) without an account. For your next npm release, stage a private tarball and read the diff before approving it on npm. For dependencies, add diff links to update PRs. Drydock never publishes or collects npm approval codes.
 
 Drydock runs as a hosted service at [drydock.org](https://drydock.org); this repository is its source, and it can be self-hosted on your own Cloudflare account. To add it to a release, jump to [Add Drydock to your release](#add-drydock-to-your-release).
 
@@ -26,17 +26,27 @@ The Renovate preset adds plain links, so Drydock is contacted only when a review
 
 [Aikido Security](https://www.aikido.dev) sponsors Drydock's development. Sponsorship funds the work; it does not influence detection rules, findings, or risk scoring.
 
-<img src="src/assets/release-flow.png" alt="A configured Workflow Gate holds a built package at a protected GitHub publish job while Drydock reviews @acme/cli 4.2.0 to 4.3.0 and reports 1 critical and 2 medium findings" width="100%">
-
 ## Add Drydock to your release
 
-**If you publish from GitHub Actions, use a workflow gate.** It is the path for npm, PyPI, and VS Code
-alike, and it is what the example repositories below use. `npm stage publish` is a shortcut for npm
-maintainers who already publish that way from a terminal — if you don't, skip it. Both paths produce
-the same review report, but they differ in authority: GitHub holds the gate's protected job for your
-decision, while the watchtower only records advice about npm's stage.
+### Stage Watchtower — advisory (npm only)
+
+npm holds a private staged tarball; Drydock reviews it and you finish the publish in npm with your
+own 2FA.
+
+Drydock's decision is a review record, not an npm control: npm maintainers independently approve or
+reject the stage, and manual publication remains possible.
+
+1. Create a Drydock organization, then on npmjs.com generate a granular access token with
+   `Packages and scopes: Read-only` and `Organizations: No access` covering the scopes you publish.
+2. Paste it into `Organization settings → npm access`.
+3. Run `npm stage publish` from the package directory. Drydock discovers the stage, scans it, and
+   shows the report.
+4. Record your decision in Drydock, then complete or discard the publish on npm — on npmjs.com or
+   with the `npm stage approve` / `npm stage reject` command Drydock shows you.
 
 ### Workflow Gate — enforced (npm, PyPI, VS Code)
+
+<img src="src/assets/release-flow.png" alt="A configured Workflow Gate holds a built package at a protected GitHub publish job while Drydock reviews @acme/cli 4.2.0 to 4.3.0 and reports 1 critical and 2 medium findings" width="100%">
 
 CI builds the release and uploads it. A GitHub Environment pauses the publish job until you accept
 the review in Drydock, then the same job publishes the exact reviewed bytes.
@@ -108,22 +118,6 @@ record/check pair catches that drift, in a job your repository controls.
 Full workflows for each ecosystem: [PyPI CI example](https://github.com/JoviDeCroock/drydock-ci-example),
 [npm monorepo CI example](https://github.com/JoviDeCroock/drydock-npm-monorepo-ci-example), and
 [`docs/workflow-gates.md`](docs/workflow-gates.md).
-
-### Stage Watchtower — advisory (npm only)
-
-npm holds a private staged tarball; Drydock reviews it and you finish the publish in npm with your
-own 2FA.
-
-Drydock's decision is a review record, not an npm control: npm maintainers independently approve or
-reject the stage, and manual publication remains possible.
-
-1. Create a Drydock organization, then on npmjs.com generate a granular access token with
-   `Packages and scopes: Read-only` and `Organizations: No access` covering the scopes you publish.
-2. Paste it into `Organization settings → npm access`.
-3. Run `npm stage publish` from the package directory. Drydock discovers the stage, scans it, and
-   shows the report.
-4. Record your decision in Drydock, then complete or discard the publish on npm — on npmjs.com or
-   with the `npm stage approve` / `npm stage reject` command Drydock shows you.
 
 The longer walkthrough of both paths — what the report contains, how the credential boundary works,
 and per-ecosystem workflow examples — lives at [drydock.org/docs](https://drydock.org/docs).

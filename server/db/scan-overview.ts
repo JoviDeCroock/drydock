@@ -7,7 +7,7 @@
  * scans may describe PyPI or VS Code releases and published-pair reviews have
  * no stage, so npm's lifecycle status means nothing for either.
  */
-import { and, eq, inArray, isNull, or, sql, type SQL } from "drizzle-orm";
+import { and, eq, inArray, isNull, like, ne, or, sql, type SQL } from "drizzle-orm";
 import { NPM_RELEASE_OUTCOME_FAILURE_CODES } from "../lib/ecosystems/npm/version-status";
 import type { AppDb } from "./client";
 import { scans } from "./schema";
@@ -20,6 +20,9 @@ const NPM_STAGED_SOURCES = ["manual", "auto_discovery"] as const;
 
 export interface ScanOverview {
   totalScans: number;
+  /** Across all pages and dates, independent of the dashboard's active filter. */
+  hasPrepublishScan: boolean;
+  hasPublishedNpmReview: boolean;
   windowDays: number;
   /** Completed npm reviews with no decision whose stage npm has not settled. */
   waiting: { count: number; oldestCompletedAt: string | null };
@@ -100,6 +103,16 @@ export async function getScanOverview(
   const [row] = await db
     .select({
       totalScans: sql<number>`count(*)`,
+      prepublishCount: countWhere(ne(scans.source, "published")),
+      // The registry is part of the published-pair key. Avoid parsing every
+      // stored report in the overview just to tell npm from PyPI.
+      publishedNpmCount: countWhere(
+        and(
+          eq(scans.source, "published"),
+          eq(scans.status, "complete"),
+          like(scans.stageId, "published:npm:%"),
+        )!,
+      ),
       waitingCount: countWhere(waiting),
       waitingOldestCompletedAt: sql<
         number | null
@@ -119,6 +132,8 @@ export async function getScanOverview(
   const median = row?.medianDecisionMs;
   return {
     totalScans: Number(row?.totalScans ?? 0),
+    hasPrepublishScan: Number(row?.prepublishCount ?? 0) > 0,
+    hasPublishedNpmReview: Number(row?.publishedNpmCount ?? 0) > 0,
     windowDays: SCAN_OVERVIEW_WINDOW_DAYS,
     waiting: {
       count: Number(row?.waitingCount ?? 0),

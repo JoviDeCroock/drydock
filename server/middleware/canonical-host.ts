@@ -1,5 +1,6 @@
 import type { Context, MiddlewareHandler } from "hono";
 import { isPackageDiffDetailPath, rewritePackageDiffMetadata } from "../lib/public-diff/page";
+import { recordProductEvent } from "../lib/analytics";
 import type { Bindings, Variables } from "../types";
 import { DISCOVERY_GUIDE_PATHS, INCIDENT_CASE_PATHS } from "../../src/lib/public-content-routes";
 
@@ -89,6 +90,29 @@ function assetFallbackRequest(request: Request): Request {
   return request;
 }
 
+// Setup links on a public comparison navigate directly to an existing page.
+// Count only same-origin, user-activated navigations. Fetch metadata is a
+// best-effort filter, never authority. No URL or visitor data goes to analytics.
+function recordSetupRequest(c: Context<AppEnv>) {
+  if (
+    c.req.method !== "GET" ||
+    c.req.header("sec-fetch-mode") !== "navigate" ||
+    c.req.header("sec-fetch-site") !== "same-origin" ||
+    c.req.header("sec-fetch-user") !== "?1"
+  )
+    return;
+  const path = c.req.path;
+  const setup = c.req.query("setup");
+  if (path === "/register" && (setup === "npm" || setup === "pypi")) {
+    recordProductEvent(c.env, { name: "public_diff.setup_requested", setup, action: "register" });
+  } else if (
+    (path === "/docs" && (setup === "npm" || setup === "renovate" || setup === "dependabot")) ||
+    (path === "/pypi-release-security" && setup === "pypi")
+  ) {
+    recordProductEvent(c.env, { name: "public_diff.setup_requested", setup, action: "guide" });
+  }
+}
+
 /**
  * The `notFound` handler: Worker-owned prefixes answer a JSON 404, everything
  * else is served from the static asset binding (SPA shells for client routes).
@@ -96,6 +120,7 @@ function assetFallbackRequest(request: Request): Request {
 export async function staticAssetFallback(c: Context<AppEnv>): Promise<Response> {
   if (!isServerOwnedPath(c.req.path) && c.env.ASSETS) {
     const response = await c.env.ASSETS.fetch(assetFallbackRequest(c.req.raw));
+    if (response.ok) recordSetupRequest(c);
     return rewritePackageDiffMetadata(response, c.req.path, c.env);
   }
   return c.json({ error: "not found" }, 404);

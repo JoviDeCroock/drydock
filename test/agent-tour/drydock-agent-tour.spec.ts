@@ -43,13 +43,13 @@ test("agent tour: local Drydock release review walkthrough", async ({
       }),
     ).toBeVisible();
     await expect(
-      page.getByRole("heading", { name: "Read the package diff from your dependency PR." }),
+      page.getByRole("heading", { name: "Put package diffs in your dependency PRs." }),
     ).toBeVisible();
     await tour.capture(page, "landing", "Marketing entry point and product promise.");
 
     await page.goto("/docs");
     await expect(
-      page.getByRole("heading", { name: "Set up package review before publication." }),
+      page.getByRole("heading", { name: "Review releases and dependency upgrades." }),
     ).toBeVisible();
     await tour.capture(page, "docs", "Learning guide and setup paths for artifact review.");
 
@@ -183,7 +183,7 @@ async function connectNpmThroughSettings(page: Page) {
   await page.getByLabel("Connection name").fill("Fake npm staging registry");
   await page.getByLabel("Registry").fill(registryUrl);
   await page.getByLabel("npm token").fill("npm_agent_tour_token_0123456789");
-  await page.getByRole("button", { name: "Save" }).click();
+  await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("valid", { exact: true })).toBeVisible({ timeout: 30_000 });
 }
 

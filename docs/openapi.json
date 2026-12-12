@@ -1983,6 +1983,12 @@
             "minimum": -9007199254740991,
             "maximum": 9007199254740991
           },
+          "hasPrepublishScan": {
+            "type": "boolean"
+          },
+          "hasPublishedNpmReview": {
+            "type": "boolean"
+          },
           "windowDays": {
             "type": "integer",
             "minimum": -9007199254740991,
@@ -2084,6 +2090,8 @@
         },
         "required": [
           "totalScans",
+          "hasPrepublishScan",
+          "hasPublishedNpmReview",
           "windowDays",
           "waiting",
           "validating",

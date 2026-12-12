@@ -72,6 +72,11 @@ describe("isPrerenderedRoute", () => {
     );
     expect(result.html).toMatch(/<a\b[^>]*href="\/diff"[^>]*>Diff a package<\/a>/);
     expect(result.html).toContain(homePageSeo.description);
+    expect(result.html).toContain("Public npm package");
+    expect(result.html).toContain("Compare latest releases");
+    expect(result.html).not.toContain("Workflow Gate");
+    expect(result.html).not.toContain("Stage Watchtower");
+    expect(result.html).toContain('href="/github-actions-package-gate"');
     expect(head?.title).toBe(homePageSeo.title);
     expect(Array.from(head?.elements ?? [])).toEqual(
       expect.arrayContaining([
@@ -263,7 +268,7 @@ describe("page SEO metadata", () => {
       title: "Drydock Package Review: See what changed in the package your users will install",
     });
     expect(homePageSeo.description).toBe(
-      "Inspect changed files and supply-chain findings. Try a public package diff without an account or installation. Add a review to your built release when you’re ready to publish.",
+      "Compare the files, scripts and dependencies in two releases. Inspect your own package before publishing or check a dependency before upgrading.",
     );
   });
 

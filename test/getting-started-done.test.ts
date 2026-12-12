@@ -32,38 +32,47 @@ afterEach(() => {
 });
 
 describe("getting-started done state", () => {
-  test("keeps an open panel latched while the reader visits a scan", async () => {
+  test("a public preview advances to setup and dismissal survives a return visit", async () => {
     stubLocalStorage();
     const {
-      closeGettingStartedPanel,
-      gettingStartedPanelOpen,
+      publisherOnboarding,
+      gettingStartedDone,
       markGettingStartedDone,
-      openGettingStartedPanel,
       setActiveOrganizationId,
     } = await loadModule();
+    const preview = { totalScans: 1, hasPrepublishScan: false, hasPublishedNpmReview: true };
     setActiveOrganizationId("org-a");
-    openGettingStartedPanel("org-a");
-
-    // Finishing and closing are separate operations: the dashboard closes an
-    // open panel itself when the first review appears, and dismiss does both.
-    // Marking done alone must not touch the latch.
+    const step = () => publisherOnboarding(preview, true, true, gettingStartedDone.value);
+    expect(
+      publisherOnboarding(
+        { ...preview, totalScans: 0, hasPublishedNpmReview: false },
+        false,
+        true,
+        false,
+      ),
+    ).toBe("first");
+    expect(step()).toBe("next");
     markGettingStartedDone();
-
-    expect(gettingStartedPanelOpen.value).toBe(true);
-    closeGettingStartedPanel();
-    expect(gettingStartedPanelOpen.value).toBe(false);
+    expect(step()).toBeNull();
+    setActiveOrganizationId("org-b");
+    expect(step()).toBe("next");
+    setActiveOrganizationId("org-a");
+    expect(step()).toBeNull();
   });
 
-  test("does not carry the open panel into another organization", async () => {
-    stubLocalStorage();
-    const { gettingStartedPanelOpen, openGettingStartedPanel, setActiveOrganizationId } =
-      await loadModule();
-    setActiveOrganizationId("org-a");
-    openGettingStartedPanel("org-a");
-
-    setActiveOrganizationId("org-b");
-
-    expect(gettingStartedPanelOpen.value).toBe(false);
+  test("requires confirmed public npm history and integration permissions for next-release setup", async () => {
+    const { publisherOnboarding } = await loadModule();
+    const preview = { totalScans: 3, hasPrepublishScan: false, hasPublishedNpmReview: true };
+    expect(publisherOnboarding(null, true, true, false)).toBeNull();
+    expect(publisherOnboarding(preview, null, true, false)).toBeNull();
+    expect(publisherOnboarding(preview, false, true, false)).toBeNull();
+    expect(publisherOnboarding(preview, true, false, false)).toBeNull();
+    expect(
+      publisherOnboarding({ ...preview, hasPublishedNpmReview: false }, true, true, false),
+    ).toBeNull();
+    expect(
+      publisherOnboarding({ ...preview, hasPrepublishScan: true }, true, true, false),
+    ).toBeNull();
   });
 
   test("marks the active organization finished and remembers it", async () => {

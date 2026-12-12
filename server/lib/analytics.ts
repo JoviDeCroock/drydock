@@ -223,6 +223,11 @@ export type AnalyticsEvent =
       route: string;
     }
   | {
+      name: "public_diff.setup_requested";
+      setup: "npm" | "pypi" | "renovate" | "dependabot";
+      action: "register" | "guide";
+    }
+  | {
       name: "public_diff.viewed";
       ecosystem: string;
       packageName: string;
@@ -252,6 +257,7 @@ export const ANALYTICS_EVENT_NAMES = [
   "injection_screen.finished",
   "npm_connection.validated",
   "public_diff.viewed",
+  "public_diff.setup_requested",
   "badge.served",
   "user.signed_up",
   "organization.created",
@@ -436,6 +442,8 @@ function toDataPoint(event: AnalyticsEvent): AnalyticsEngineDataPoint {
         [event.packageName, event.tag, event.outcome, event.route],
         [],
       );
+    case "public_diff.setup_requested":
+      return base("", "", [event.setup, event.action], [0]);
     case "public_diff.viewed":
       return base(
         "",

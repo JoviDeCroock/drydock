@@ -330,6 +330,86 @@ describe("renderDependencyReviewCheck", () => {
   const diffUrl = (b: DependencyBump) =>
     `https://drydock.example/diff/${b.name}/${b.fromVersion}/${b.toVersion}`;
 
+  test("coverage counts comparisons independently of approval, policy and the number of hold reasons", () => {
+    const bumps: ReviewedBump[] = [
+      {
+        bump: bump(),
+        verdict: { status: "hold", reasons: ["release-risk", "dependency-added"], evidence: CLEAN },
+        approved: false,
+      },
+      {
+        bump: bump(),
+        verdict: {
+          status: "hold",
+          reasons: ["unreviewed"],
+          evidence: null,
+          unreviewed: "over-cap",
+        },
+        approved: true,
+      },
+      { bump: bump(), verdict: { status: "unreviewed", unreviewed: "failed" }, approved: false },
+      {
+        bump: bump(),
+        verdict: { status: "hold", reasons: ["too-new"], unreviewed: "timed-out", evidence: null },
+        approved: false,
+      },
+      {
+        bump: bump({ fromVersion: null }),
+        verdict: { status: "hold", reasons: ["new-package"], evidence: null },
+        approved: false,
+      },
+      {
+        bump: bump({ fromVersion: null, repinned: true }),
+        verdict: { status: "new-package" },
+        approved: false,
+      },
+      {
+        bump: bump(),
+        verdict: { status: "clear", evidence: { ...CLEAN, coverageNotices: 1 } },
+        approved: false,
+      },
+    ];
+    const { summary, title } = renderDependencyReviewCheck({
+      bumps,
+      conclusion: "held",
+      diffUrl,
+      approvedBy: null,
+      unreadLockfiles: [],
+    });
+    expect(title).toBe("3 of 7 updates held for review");
+    expect(summary).toMatch(
+      /^1 compared · 1 partially compared · 1 new package · 1 changed pin · 3 unreviewed\./,
+    );
+    expect(summary).toContain(
+      "1 exceeded the review limit. Split the pull request into smaller ones.",
+    );
+    expect(summary).toContain("2 comparisons failed or timed out. Use Re-run on GitHub to retry.");
+  });
+
+  test("an approval never implies a full review of updates beyond the stored subset", () => {
+    const { summary } = renderDependencyReviewCheck({
+      bumps: [
+        {
+          bump: bump(),
+          verdict: {
+            status: "hold",
+            reasons: ["unreviewed"],
+            evidence: null,
+            unreviewed: "failed",
+          },
+          approved: true,
+        },
+      ],
+      totalUpdates: 501,
+      conclusion: "approved",
+      diffUrl,
+      approvedBy: "writer",
+      unreadLockfiles: [],
+    });
+    expect(summary).toMatch(/^Counts cover 1 of 501 updates. 1 unreviewed\./);
+    expect(summary).toContain("1 comparison failed or timed out.");
+  });
+
   test("hostile names, paths, and reasons stay inside code spans", () => {
     const hostile: ReviewedBump = {
       bump: bump({ name: "@x/y`](https://evil)", toVersion: "1.0.1" }),

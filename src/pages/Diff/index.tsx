@@ -5,6 +5,7 @@ import { useLocation } from "preact-iso";
 import { useCancellableEffect } from "../../lib/use-cancellable-effect";
 import type { DiffEntry } from "../../../server/lib/review";
 import { BadgeVerdictNotice } from "./BadgeVerdictNotice";
+import { DiffNextSteps } from "./DiffNextSteps";
 import { SaveReviewAction } from "./SaveReviewAction";
 import { TrustEvidence } from "./TrustEvidence";
 import { countSeverities } from "../../lib/findings";
@@ -194,42 +195,6 @@ function DiffPackageResolver({
     </PageShell>
   );
 }
-
-/**
- * The closing ask under a diff of two published versions, per ecosystem.
- *
- * The reader has just finished reading and is being told where this review runs
- * before publication — so it has to name the path that actually exists for
- * their registry. npm is the only ecosystem with a staged tarball, PyPI's only
- * pre-publish surface is the workflow gate, and atpm is review-only: Drydock
- * never approves, gates, or watches an atpm release.
- */
-const NEXT_RELEASE_ASK: Record<
-  DiffEcosystem,
-  { body: string; guide: { href: string; label: string } }
-> = {
-  npm: {
-    body:
-      "Both versions are already public. For your next release, review a private npm stage or " +
-      "add a GitHub workflow gate to your publish job. Staging decisions are advisory; the gate " +
-      "controls only the configured protected job.",
-    guide: { href: "/npm-staged-publishing", label: "Set up npm staging" },
-  },
-  pypi: {
-    body:
-      "Both versions are already public. To review your next PyPI release before publication, " +
-      "add a GitHub workflow gate. GitHub holds the configured publish job while you inspect the " +
-      "built wheels and source distributions.",
-    guide: { href: "/pypi-release-security", label: "Protect a PyPI workflow" },
-  },
-  atpm: {
-    body:
-      "Both versions are already public. For your next atpm release, open the candidate's " +
-      "Drydock review link from the atpm dashboard before approving it. Approval and publication " +
-      "stay with atpm.",
-    guide: { href: "/package-tarball-diff", label: "Read how the diff works" },
-  },
-};
 
 // What the one name field asks for, per ecosystem. Kept as data rather than a
 // chain of ternaries so a fourth ecosystem is a row, not another branch.
@@ -586,37 +551,12 @@ function PackageDiffView({ spec }: { spec: DiffSpec }) {
             />
           ) : null}
 
-          <section class="flex flex-col gap-3 pt-3">
-            <SectionLabel as="p">Before it ships</SectionLabel>
-            <h2 class="text-2xl font-semibold tracking-[-0.015em] m-0">
-              {hasPreview ? "This is the review that matters." : "This diff is after the fact."}
-            </h2>
-            <Muted class="m-0 text-[14px] leading-[1.65] max-w-[680px]">
-              {isStagedReview
-                ? "This is an atpm release candidate that has not been published yet. Drydock " +
-                  "reviews the candidate's content-addressed bytes from the publisher's public " +
-                  "repository; approving or withdrawing it still happens in atpm."
-                : hasPreview
-                  ? "One side of this diff is a pkg.pr.new preview build that has not been " +
-                    "published yet. Drydock runs this same review automatically on staged npm " +
-                    "publishes and GitHub-gated releases — while there is still time to say no. " +
-                    "The maintainer keeps the final decision."
-                  : NEXT_RELEASE_ASK[ecosystem].body}
-            </Muted>
-            <div class="flex gap-3 mt-1">
-              {/* A signed-in reader already has the next step in the header
-                  (save this review); an anonymous one comes back to this diff
-                  after creating an account instead of an empty dashboard. */}
-              <Show when={() => !authed.value}>
-                <LinkButton href={`/register?returnTo=${encodeURIComponent(location.url)}`}>
-                  Review my next release
-                </LinkButton>
-              </Show>
-              <LinkButton href={NEXT_RELEASE_ASK[ecosystem].guide.href} variant="secondary">
-                {NEXT_RELEASE_ASK[ecosystem].guide.label}
-              </LinkButton>
-            </div>
-          </section>
+          <DiffNextSteps
+            spec={spec}
+            authed={authed}
+            hasPreview={hasPreview}
+            isStagedReview={isStagedReview}
+          />
 
           {(ecosystem === "npm" || ecosystem === "pypi") && !hasPreview ? (
             <InstallProtection />

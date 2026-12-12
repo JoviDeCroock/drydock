@@ -52,6 +52,7 @@ Analytics Engine counters measure review work, reviewer health, feedback, whethe
 | `ai_review.decided` | Both single-decision paths | decision, status, release assessment, model, reviewer version | 0 |
 | `injection_screen.finished` | `withInjectionScreen` | status, reason, model, screen version | duration, spans screened, findings, input tokens |
 | `npm_connection.validated` | npm connection validation | outcome | 0 |
+| `public_diff.setup_requested` | User-activated navigation to a setup destination from a diff | setup, action | 0 |
 | `public_diff.viewed` | `loadRequestedDiff`; successful version-pair request only | package name, cache, risk, client (`PUBLIC_DIFF_CLIENTS` or `other`) | duration |
 | `badge.served` | `GET /public/badge/*`; proxy refresh, never impression | package name, dist-tag, outcome, route | None |
 | `user.signed_up` | Better Auth user-create hook | method (`email_password` / `github`), outcome | 0 |
@@ -102,7 +103,7 @@ Activation: per-organization `published` share of `scan.queued`; first `publishe
 6. Badge `blob7` outcomes: `approved`, `blocked`, `reviewed`, `superseded`, `superseded_blocked`, `superseded_unapproved`, `not_reviewed`.
 7. Badge routes: `default` needs no opt-in; `listed` is deliberate listing; `post_release` is a publisher decision after release.
 8. `superseded_blocked` means declined after npm publication, or rejected before npm published anyway; `superseded_unapproved` means publisher's monitor saw publication without approval and no decision yet.
-9. No client instrumentation: `/diff` view-through counts, “Create account” clicks do not; diff → signup conversion rate cannot be computed from signups and view counts alone. A client beacon requires public-endpoint security review.
+9. The Worker counts selected setup destinations separately from comparisons. Neither count identifies visitors or joins to signups. A client beacon requires public-endpoint security review.
 10. `ai_review.finished` counts attempts: disabling the organization's `ai-review` killswitch or omitting `FLAGS` returns before invocation and emits nothing.
 11. `ai_review.decided` is feedback, never ground truth: publish may accept known risk; discard may be unrelated. Find disagreements for adjudication; never tune/promote directly on raw agreement rate ([review rules](./ai-review-eval.md)).
 12. Filter `blob2` before `quantile(0.95)(double1)`: machine durations otherwise mix with the hours/days of human wait in `scan.decided` and `scan.viewed`.
@@ -126,6 +127,24 @@ Activation: per-organization `published` share of `scan.queued`; first `publishe
 | `public_diff.viewed` with `blob8 = 'other'` before the `cli`/`mcp` values existed | Includes CLI and MCP calls; the people filter keeps them |
 | `scans` rows created before view tracking | `report_view_count` null: earlier loads went unrecorded, `report_first_viewed_at` is only the earliest recorded load, and the verdict can prove `opened` and nothing else |
 | Reviewer attempts before reviewer 1.9.0 | Coverage doubles `double8`–`double14` are zero; mapping owner: `server/lib/analytics.ts` |
+
+### Public setup choices
+
+A comparison offers publisher setup and, for published npm and PyPI pairs, dependency PR instructions. The links use document navigation so the Worker can count the requested action without a beacon. The existing static asset handler records a successful GET only with same-origin, user-activated navigation metadata. It accepts a fixed combination of page and setup value. No new endpoint, cookie, referrer, package, query string, return path or organization is recorded for this event.
+
+| Destination | Setup (`blob5`) | Action (`blob6`) |
+| --- | --- | --- |
+| Registration with a return to the comparison | `npm`, `pypi` | `register` |
+| Setup instructions | `npm`, `pypi`, `renovate`, `dependabot` | `guide` |
+
+```sql
+SELECT blob5 AS setup, blob6 AS action, SUM(_sample_interval) AS requests
+FROM drydock_product_events
+WHERE blob2 = 'public_diff.setup_requested' AND timestamp >= NOW() - INTERVAL '28' DAY
+GROUP BY setup, action
+```
+
+These counts measure expressed interest. They can include repeat requests, copied URLs or automated requests and miss browsers without fetch metadata. Use the [pilot query](./ops-snapshot.md#release-review-and-dependency-pilot) for actual staged activity and dependency reviews. Neither source establishes a per-visitor conversion rate.
 
 ### Report views
 

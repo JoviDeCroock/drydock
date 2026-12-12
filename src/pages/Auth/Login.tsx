@@ -211,9 +211,7 @@ export default function LoginPage() {
     <PageShell width="narrow">
       <Card class="flex flex-col gap-4">
         <h1 class="text-2xl font-semibold tracking-[-0.015em] m-0">Sign in</h1>
-        <Muted class="text-[13px] m-0">
-          Sign in to review held releases and revisit saved reports.
-        </Muted>
+        <Muted class="text-[13px] m-0">Sign in to review releases and revisit saved reports.</Muted>
 
         <SocialSignIn
           returnTo={returnTo}
