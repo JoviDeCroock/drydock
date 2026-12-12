@@ -17,24 +17,6 @@ import { InlineCode, Muted, SectionLabel } from "../../components/Typography";
 // belongs in the sentence next to it, never inside the copied text.
 const STAGE_COMMAND = "npm stage publish";
 
-/**
- * The onboarding funnel for an organization working towards a first review.
- *
- * Getting to first value needs an external event — a staged publish, or a gated
- * CI run — so the gap between "npm connected" and "first review" was unguided:
- * the dashboard offered a disabled "Check npm" button, never linked to the docs,
- * and the `npm stage publish` instruction lived only on /docs.
- *
- * The panel is shown only while the organization has no review at all, so the
- * first step is always still open here. `DashboardOnboarding` closes it the
- * moment a first review exists: the report is the thing to look at then, and
- * the later steps are optional and explained where they happen. The npm step
- * can already be ticked (a token connected before any review), which is why it
- * still carries a done state.
- *
- * The first step is the one thing that needs no token and nothing to wait for:
- * a persisted review of a package that is already public.
- */
 export function GettingStarted({
   npmConnected,
   npmScope,
@@ -59,8 +41,8 @@ export function GettingStarted({
           Get your first review
         </SectionLabel>
         <Muted class="text-[13px] m-0">
-          Review a published npm package first, without connecting a token. Add staged-release
-          reviews or a workflow gate when you're ready.
+          Review a published npm package first, without connecting a token. Then inspect your next
+          release before it goes live.
         </Muted>
       </div>
 
@@ -78,7 +60,7 @@ export function GettingStarted({
           title="Connect npm to watch staged releases"
           done={npmConnected}
           action={
-            npmConnected ? null : (
+            !npmConnected ? null : (
               <div class="flex flex-wrap items-center gap-2">
                 {/* Selectable next to the copy control: clipboard access is
                     denied outside secure contexts, and the fallback is to
@@ -117,33 +99,59 @@ export function GettingStarted({
         </Step>
       </ol>
 
-      <CiPublisherTrack />
+      <Muted class="text-[13px] m-0">
+        Publishing from CI?{" "}
+        <a class="underline" href="/dashboard/settings?tab=integrations#github-app">
+          Set up a GitHub Actions workflow
+        </a>
+      </Muted>
     </Card>
   );
 }
 
-// The parallel track. A release built and published by a workflow never runs
-// `npm stage publish`, so for those maintainers the three steps above describe
-// someone else's job; the gate pauses the workflow run instead and asks for the
-// same review.
-function CiPublisherTrack() {
+export function NextReleasePrompt({
+  connected,
+  onDismiss,
+}: {
+  connected: boolean;
+  onDismiss: () => void;
+}) {
   return (
-    <div class="rounded-md border border-border bg-surface-2 px-4 py-3 flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-col gap-1 min-w-0">
-        <h3 class="text-[14px] font-medium tracking-[-0.005em] m-0">Publishing from CI?</h3>
-        <Muted class="text-[13px] m-0 leading-[1.6]">
-          A workflow gate pauses the configured GitHub Actions publish job for review. Approve it
-          here to continue that job, or reject it to block the job.
-        </Muted>
-      </div>
-      <LinkButton
-        variant="secondary"
-        size="sm"
-        href="/dashboard/settings?tab=integrations#github-app"
+    <Card as="section" padding="compact" class="flex flex-col gap-2">
+      <SectionLabel
+        as="h2"
+        aside={
+          <Button variant="ghost" size="sm" onClick={onDismiss}>
+            Dismiss
+          </Button>
+        }
       >
-        Prepare a release workflow
-      </LinkButton>
-    </div>
+        Review your next npm release
+      </SectionLabel>
+      <Muted class="text-[13px] m-0">
+        {connected ? (
+          <>
+            Run <InlineCode>{STAGE_COMMAND}</InlineCode> in your package directory, then choose{" "}
+            <strong class="font-medium text-ink">Check npm</strong> below to review the staged
+            files.
+          </>
+        ) : (
+          <>Connect a read-only npm token to inspect staged releases before they go live.</>
+        )}{" "}
+        Approve or reject the release separately in npm with 2FA.
+      </Muted>
+      {connected ? (
+        <CopyButton text={STAGE_COMMAND} label="Copy stage command" />
+      ) : (
+        <LinkButton
+          class="self-start"
+          size="sm"
+          href="/dashboard/settings?tab=integrations#npm-access"
+        >
+          Connect npm
+        </LinkButton>
+      )}
+    </Card>
   );
 }
 

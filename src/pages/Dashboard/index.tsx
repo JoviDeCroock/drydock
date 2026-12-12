@@ -12,13 +12,10 @@ import { formatDateTime, formatRelativeTime, pluralize } from "../../lib/format"
 import { packageReleasesPath } from "../../lib/package-releases-path";
 import { scanDetailPath } from "../../lib/scan-detail-path";
 import { useNow } from "../../lib/use-now";
-import { activeOrganizationId } from "../../models/active-organization";
 import {
-  closeGettingStartedPanel,
   gettingStartedDone,
-  gettingStartedPanelOpen,
   markGettingStartedDone,
-  openGettingStartedPanel,
+  publisherOnboarding,
 } from "../../models/getting-started";
 import {
   NpmConnectionModel,
@@ -57,7 +54,7 @@ import { PageShell } from "../../components/PageShell";
 import { Select } from "../../components/Select";
 import { EmptyLine, Muted, SectionLabel } from "../../components/Typography";
 import { BatchApprovalDialog } from "./BatchApprovalDialog";
-import { GettingStarted, PublishedReviewForm } from "./GettingStarted";
+import { GettingStarted, NextReleasePrompt, PublishedReviewForm } from "./GettingStarted";
 import { scanRowPackageLink } from "./scan-row-link";
 import { DeleteScanDialog } from "./ScanDetail/DeleteScanDialog";
 import { DecisionDialog } from "./ScanDetail/DecisionDialog";
@@ -70,19 +67,31 @@ export default function DashboardPage() {
   const stagedPublishes = useModel(StagedPublishesModel);
   const overview = useModel(ScanOverviewModel);
   const personalWorkspace = useComputed(() => organizations.active.value?.isPersonal === true);
-  // The first-run panel carries the same form as its first step; once the
-  // panel closes for good the dashboard still needs a way to start a review.
-  // An organization with no reviews that has not finished onboarding is about
-  // to get the panel, and one whose answer is still pending (first load, or
-  // just switched to) may be, so the card waits rather than flashing first.
-  // A probe that gave up falls back to the card rather than to nothing.
-  const reviewFormOutsideOnboarding = useComputed(
-    () =>
-      !gettingStartedPanelOpen.value &&
-      (scans.hasAnyScan.value === true ||
-        gettingStartedDone.value ||
-        scans.hasAnyScanProbeFailed.value),
+  const canManage = useComputed(() =>
+    roleCanManageIntegrations(normalizeRole(organizations.active.value?.role)),
   );
+  const onboarding = useComputed(() => {
+    const active = organizations.active.value;
+    const connection = npm.connection.value;
+    const data = overview.overview.value;
+    const failed = overview.error.value;
+    const hasAnyScan = scans.hasAnyScan.value;
+    const manager = canManage.value;
+    const done = gettingStartedDone.value;
+    if (
+      failed ||
+      (active?.npmConnectionConfigured && !connection) ||
+      (connection && connection.validationStatus !== "valid")
+    )
+      return null;
+    return publisherOnboarding(data, hasAnyScan, manager, done);
+  });
+  // A published comparison is a preview. Only a staged or gated release
+  // should permanently retire the next step without an explicit dismissal.
+  useSignalEffect(() => {
+    const done = gettingStartedDone.value;
+    if (overview.overview.value?.hasPrepublishScan && !done) markGettingStartedDone();
+  });
 
   // Two-way bind the decision filter to ?filter=. The model re-fetches
   // whenever the filter signal changes, so URL → filter → refresh comes
@@ -165,21 +174,42 @@ export default function DashboardPage() {
 
       {workspaceLoaded ? (
         <>
-          <DashboardOnboarding scans={scans} npm={npm} />
+          <Show when={() => onboarding.value === "first"}>
+            {() => (
+              <GettingStarted
+                npmConnected={npm.validated.value}
+                npmScope={npmConnectionScope(npm.connection.value)}
+                onDismiss={markGettingStartedDone}
+              />
+            )}
+          </Show>
+          <Show when={() => onboarding.value === "next"}>
+            {() => (
+              <NextReleasePrompt
+                connected={npm.validated.value}
+                onDismiss={markGettingStartedDone}
+              />
+            )}
+          </Show>
           <NpmConnectionCallout npm={npm} personalWorkspace={personalWorkspace} />
           <OverviewStrip
             overview={overview.overview}
             loaded={overview.loaded}
             error={overview.error}
           />
-          <RecentReviewsSection scans={scans} stagedPublishes={stagedPublishes} npm={npm} />
-          <Show when={reviewFormOutsideOnboarding}>
+          <RecentReviewsSection
+            scans={scans}
+            stagedPublishes={stagedPublishes}
+            npm={npm}
+            canManage={canManage.value}
+          />
+          <Show when={() => onboarding.value !== "first"}>
             <ReviewPublishedSection npmScope={npmConnectionScope(npm.connection.value)} />
           </Show>
           <PublicationMonitor
             reviews={scans.scans}
             personalWorkspace={personalWorkspace}
-            canStop={roleCanManageIntegrations(normalizeRole(organizations.active.value?.role))}
+            canStop={canManage.value}
           />
         </>
       ) : (
@@ -196,59 +226,6 @@ export default function DashboardPage() {
       )}
     </PageShell>
   );
-}
-
-// Which of the two onboarding surfaces an organization sees, if either.
-//
-// The getting-started panel supersedes the bare "npm not connected" callout
-// until the organization has its first review: it says the same thing as step
-// 2 and explains what comes before and after it. Neither opens on a guess — an
-// unresolved (null) answer shows nothing rather than telling a maintainer with
-// a hundred reviews to get their first one.
-//
-// The first review is the funnel's exit. The panel closes as soon as one exists
-// and does not open again for that organization; the later steps are optional
-// and explained where they happen (settings, the review itself). Opening is
-// latched per organization so a visit to the scan detail route does not reset
-// it while the first review is still being started.
-function DashboardOnboarding({
-  scans,
-  npm,
-}: {
-  scans: ReturnType<typeof useModel<typeof ScanListModel.prototype>>;
-  npm: ReturnType<typeof useModel<typeof NpmConnectionModel.prototype>>;
-}) {
-  // A first review finishes the funnel: record it so the panel never opens
-  // again for this organization in this browser, and take an open panel away
-  // with it — the review the reader just started is the thing to look at now.
-  useSignalEffect(() => {
-    if (scans.hasAnyScan.value !== true) return;
-    markGettingStartedDone();
-    closeGettingStartedPanel();
-  });
-
-  useSignalEffect(() => {
-    const organizationId = activeOrganizationId.value;
-    if (gettingStartedDone.value) return;
-    if (scans.hasAnyScan.value === false) openGettingStartedPanel(organizationId);
-  });
-
-  const dismiss = () => {
-    closeGettingStartedPanel();
-    markGettingStartedDone();
-  };
-
-  if (gettingStartedPanelOpen.value) {
-    return (
-      <GettingStarted
-        npmConnected={Boolean(npm.connection.value)}
-        npmScope={npmConnectionScope(npm.connection.value)}
-        onDismiss={dismiss}
-      />
-    );
-  }
-  if (!npm.connection.value) return <NpmSetupCallout />;
-  return null;
 }
 
 function DashboardHeader() {
@@ -275,7 +252,9 @@ function RecentReviewsSection({
   scans,
   stagedPublishes,
   npm,
+  canManage,
 }: {
+  canManage: boolean;
   scans: ReturnType<typeof useModel<typeof ScanListModel.prototype>>;
   stagedPublishes: ReturnType<typeof useModel<typeof StagedPublishesModel.prototype>>;
   npm: ReturnType<typeof useModel<typeof NpmConnectionModel.prototype>>;
@@ -382,10 +361,13 @@ function RecentReviewsSection({
           ) : (
             <Muted class="text-[13px] m-0">
               Check npm requires a validated read-only npm token.{" "}
-              <a href="/dashboard/settings?tab=integrations#npm-access" class="underline">
-                Connect one
-              </a>
-              .
+              {canManage ? (
+                <a href="/dashboard/settings?tab=integrations#npm-access" class="underline">
+                  Manage npm access
+                </a>
+              ) : (
+                "Ask an owner or admin to connect one."
+              )}
             </Muted>
           )}
           <Button
@@ -642,26 +624,6 @@ function ReviewPublishedSection({ npmScope }: { npmScope: string | null }) {
       <div class="shrink-0">
         <PublishedReviewForm npmScope={npmScope} docsLink={false} />
       </div>
-    </Card>
-  );
-}
-
-function NpmSetupCallout() {
-  return (
-    <Card as="section" padding="compact" class="flex flex-wrap items-center justify-between gap-3">
-      <div class="flex flex-col gap-1.5 min-w-0">
-        <SectionLabel as="h2">npm not connected</SectionLabel>
-        <Muted class="text-[13px] m-0">
-          Connect npm in settings so Drydock can fetch staged tarballs and run reviews.
-        </Muted>
-      </div>
-      <LinkButton
-        variant="primary"
-        size="sm"
-        href="/dashboard/settings?tab=integrations#npm-access"
-      >
-        Open settings
-      </LinkButton>
     </Card>
   );
 }

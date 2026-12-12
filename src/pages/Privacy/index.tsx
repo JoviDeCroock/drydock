@@ -63,8 +63,10 @@ export default function PrivacyPage() {
                 name, no package names or repositories. An internal organization ID is the only
                 identifier attached, so we can see how many organizations are active without
                 identifying a person. The one exception is our public diff tool, which is anonymous
-                and records the public registry package being compared, with no account attached.
-                There is no third-party analytics service and no tracking script in the app.
+                and records the public registry package being compared, with no account attached. We
+                also count which setup options people choose from public comparisons, without
+                attaching an account or package to the choice. There is no third-party analytics
+                service and no tracking script in the app.
               </>,
             ]}
           />

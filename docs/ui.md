@@ -32,6 +32,10 @@ Visual rules (type, color, glyphs, states) live in [design.md](./design.md). Lin
 7. The homepage has one fixed hero and public-diff action in both prerendered HTML and client render (description shared with `homePageSeo`); no variant assignment or copy swap during hydration. Keep the initial canonical aligned with client metadata and `public/sitemap.xml`.
 8. Pages never import another page's directory; code shared by two surfaces moves to `src/features/` (lint: `boundaries-local/no-cross-page-import`).
 
+### Public review entry points
+
+The homepage accepts a public npm name, including a scoped package, and opens the existing package-only route. The resolver selects the suggested version pair. The full diff form remains available for version selection, other ecosystems and previews. Publisher setup and dependency PR links follow the report. The [setup counter](./product-analytics.md#public-setup-choices) records only explicit choices.
+
 ## Primitives
 
 Prefer `src/components/` before one-off classes.
@@ -151,10 +155,10 @@ The public report's closing block states only where the reviewed bytes came from
 
 ### Onboarding
 
-1. `src/pages/Dashboard/GettingStarted.tsx` lists three steps (first release reaches Drydock, npm connected, review and decide); only the first is the funnel's exit.
-2. `DashboardOnboarding` (`src/pages/Dashboard/index.tsx`) opens the panel when `ScanListModel.hasAnyScan` resolves `false`, latched per organization in `src/models/getting-started.ts` (so visiting scan detail does not reset it). `true` marks the organization done and closes it. Done (first review or dismiss) is stored per organization in localStorage.
-3. `null` opens nothing. Switching organization resets `hasAnyScan` to `null` immediately. Deleting an organization's only (failed) scan re-probes and can reopen the panel; a late delete or decision after a switch leaves the new organization alone.
-4. Once closed, `PublishedReviewForm` renders in its own "Review a published release" card. Settings links name their section: npm `?tab=integrations#npm-access`, workflow gate `#github-app`.
+1. Owners and admins of an empty workspace see the published review form first. npm setup and the optional GitHub Actions link follow it. The standalone form stays available outside the first-run panel.
+2. The scan overview carries two organization-wide flags, independent of filters and the decision window. A completed published npm comparison (`hasPublishedNpmReview`) keeps a smaller staging prompt available until a staged or gated scan exists (`hasPrepublishScan`). An unavailable overview never triggers setup.
+3. The next step is to connect npm in settings or, once validated, stage a release and use **Check npm**. A saved npm comparison can also show the connection prompt on its report. Alert follow-ups do not show it there.
+4. Dismissal is local to the active organization. Existing completion markers also suppress the prompt because older clients stored dismissals and automatic completions together.
 
 ### Publication monitor card
 

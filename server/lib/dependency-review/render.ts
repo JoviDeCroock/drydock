@@ -6,6 +6,7 @@ import type {
 } from "./types";
 import { hasUnreadContent } from "./evidence";
 import {
+  comparisonSummary,
   holdReasonPhrases,
   REPLACES_PRIVATE_TEXT,
   unreadContentText,
@@ -33,6 +34,8 @@ export interface CheckRunOutput {
 
 export interface RenderDependencyReviewInput {
   bumps: readonly ReviewedBump[];
+  // An approval republishes only the stored subset.
+  totalUpdates?: number;
   conclusion: DependencyReviewConclusion;
   // Absolute /diff link for a bump, or null when the origin is unknown.
   diffUrl: (bump: DependencyBump) => string | null;
@@ -88,6 +91,11 @@ export function renderDependencyReviewCheck(input: RenderDependencyReviewInput):
   const complete = input.unreadLockfiles.length === 0 && input.listingComplete !== false;
 
   const lines: string[] = [];
+  const summary = comparisonSummary(input.bumps, {
+    total: input.totalUpdates,
+    guidance: input.approvable !== false,
+  });
+  if (summary) lines.push(summary, "");
   if (input.bumps.length === 0 && complete) {
     lines.push(
       "This PR adds no npm or PyPI dependencies and changes no resolved npm or PyPI package versions. Other ecosystems are not reviewed.",
@@ -99,7 +107,7 @@ export function renderDependencyReviewCheck(input: RenderDependencyReviewInput):
       "",
       input.approvable === false
         ? "This check can't show everything held in this PR, so it can't be approved here. Split it into smaller PRs."
-        : `Approve below once you've read the diffs. Anyone with write access to this repository can approve.${input.unreadLockfiles.length > 0 ? " Approving also accepts the unread files below." : ""}`,
+        : `Check each hold below before approving. Approval accepts any gaps in those comparisons. Anyone with write access to this repository can approve.${input.unreadLockfiles.length > 0 ? " Approving also accepts the unread files below." : ""}`,
       "",
     );
     for (const bump of held.slice(0, MAX_LISTED_BUMPS)) lines.push(...renderHeld(bump, input));

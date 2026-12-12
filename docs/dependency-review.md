@@ -1,22 +1,16 @@
 # Dependency review (evidence-based cooldown)
 
-Release-age cooldowns (pnpm `minimumReleaseAge`, Renovate `minimumReleaseAge`,
-uv `exclude-newer`) delay every dependency update by the same number of days
-and hope someone else notices a bad release first. Dependency review replaces
-the timer with the diff: the Drydock GitHub App posts a **Drydock dependency
-review** check on pull requests from branches in the installed repository,
-including PRs opened by people. A complete review with no npm or PyPI dependency
-additions or version changes passes with **No npm or PyPI dependency updates**.
-A version change whose diff Drydock read in full and that adds no capability
-passes and can auto-merge the same day. A change that adds one is held until
-someone with write access to the repository reads the diff and approves it, as
-is a young package new to the lockfile.
-What Drydock could not read in full falls back to a release-age wait, three days
-by default (step 8).
+The Drydock GitHub App posts **Drydock dependency review** on same-repository
+PRs from people and bots. Release-age settings such as `minimumReleaseAge`
+in Renovate and pnpm, or `exclude-newer` in uv, delay updates by age. Drydock
+can pass an npm or PyPI update immediately when it reads the full diff and finds no
+new capability. By default, new capabilities and young packages added to the
+lockfile need approval from someone with write access to the repository.
+When evidence is incomplete, a three-day age fallback applies unless another
+rule holds the update (step 8).
 
 The free PR comment workflow (`dependency-pr-diff-links.md`) shows the same
-diffs without the App. It informs; this check decides, because a repository can
-make it required.
+diffs without the App. The App check can be required for merge.
 
 ## Flow
 
@@ -257,6 +251,9 @@ make it required.
    version, new pin** (re-pins proven to be the public release), **Passed with
    unread changes** (with what went unread), and **Clear**.
 
+   - Both surfaces count full and partial comparisons, new packages, re-pins
+     and unreviewed updates independently of approval. Split oversized PRs.
+     Re-run failed comparisons. Saved views count only stored updates.
    - Version changes link to their public `/diff` page; new packages, re-pins,
      and private-registry, remote, and unproven bumps get no link. A new
      package whose base came from a non-public source reads "previously from a
@@ -402,6 +399,7 @@ approved. Its operator approves each update or turns the minimum age and
 unreviewed bumps and new packages pass unless `holdOnUnreviewed` or
 `holdOnNewPackages` holds them.
 
+[Evaluate the check](./ops-snapshot.md#evaluate-the-check-before-requiring-it) first.
 To enforce the check, add **Drydock dependency review** as a required status
 check in the repository's branch protection or ruleset, with the Drydock App
 as its source. Auto-merge (Dependabot `auto-merge`, Renovate `automerge` with

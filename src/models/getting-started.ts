@@ -1,25 +1,9 @@
 import { computed, signal } from "@preact/signals";
 import { activeOrganizationId } from "./active-organization";
+import type { ScanOverview } from "./scan-overview";
 
-/**
- * Whether the dashboard's getting-started funnel is finished for an
- * organization, in this browser.
- *
- * Two things finish it and both land here: the reader dismissing the panel, and
- * the funnel completing (a first decision recorded). Completion is stored for
- * the same reason dismissal is — an organization that is past onboarding should
- * not pay for the "has anything been decided?" probe on every dashboard load.
- *
- * "Done" means "do not open this panel again", not "hide it right now": the
- * panel that is already on screen when the last step ticks stays up so the tick
- * can be seen. The session-scoped open latch below outlives the dashboard route,
- * so a reader can open the scan, decide, and return to see that final tick.
- *
- * Keyed by organization because the funnel is per-organization: someone who has
- * onboarded one organization and then creates a second still needs the panel
- * there. It is a UI convenience with no server meaning, so localStorage is the
- * right home — nothing to sync, nothing to migrate, nothing worth a column.
- */
+// Legacy entries combine an explicit dismissal with automatic completion on
+// any scan. Honor them both so a dismissed panel never reappears.
 const STORAGE_KEY = "drydock:getting-started-done";
 
 function readStored(): Record<string, true> {
@@ -55,11 +39,6 @@ const doneThisSession = signal<Record<string, true>>({});
 // session only.
 const doneWithoutOrganization = signal(false);
 
-// `undefined` means closed; `null` is a real latch for the rare state where the
-// active organization could not be resolved. Keeping this outside the dashboard
-// component preserves an open panel while the reader visits a scan detail page.
-const openForOrganization = signal<string | null | undefined>(undefined);
-
 export const gettingStartedDone = computed<boolean>(() => {
   const session = doneThisSession.value;
   const withoutOrganization = doneWithoutOrganization.value;
@@ -68,24 +47,19 @@ export const gettingStartedDone = computed<boolean>(() => {
   return session[organizationId] === true || readStored()[organizationId] === true;
 });
 
-export const gettingStartedPanelOpen = computed<boolean>(() => {
-  const organizationId = openForOrganization.value;
-  const activeId = activeOrganizationId.value;
-  return organizationId !== undefined && organizationId === activeId;
-});
-
-export function openGettingStartedPanel(organizationId: string | null): void {
-  openForOrganization.value = organizationId;
+// A page of results cannot rule out an older staged or gated release.
+export function publisherOnboarding(
+  overview: Pick<ScanOverview, "totalScans" | "hasPrepublishScan" | "hasPublishedNpmReview"> | null,
+  hasAnyScan: boolean | null,
+  canManage: boolean,
+  done: boolean,
+): "first" | "next" | null {
+  if (done || !canManage || !overview || overview.hasPrepublishScan !== false) return null;
+  if (hasAnyScan === false && overview.totalScans === 0) return "first";
+  if (hasAnyScan === true && overview.hasPublishedNpmReview) return "next";
+  return null;
 }
 
-export function closeGettingStartedPanel(): void {
-  openForOrganization.value = undefined;
-}
-
-/**
- * Stop opening the getting-started panel for the active organization. Called by
- * the panel's dismiss control and when the funnel's last step ticks.
- */
 export function markGettingStartedDone(): void {
   const organizationId = activeOrganizationId.peek();
   if (!organizationId) {

@@ -22,6 +22,7 @@ import {
   DEPENDENCY_REVIEWS_PATH,
   HOLD_REASON_TEXT,
   checkRunUrl,
+  comparisonSummary,
   hasUnreadContent,
   dependencyAddedText,
   holdReasonPhrases,
@@ -207,6 +208,11 @@ function ReviewReport({
   const partial = !coverage.listingComplete || coverage.unreadLockfiles.length > 0;
   const approvable = model.approvable.value;
   const newerReviewId = model.newerReviewId.value;
+  const comparisons = settled
+    ? comparisonSummary(bumps, {
+        guidance: !newerReviewId && (state !== "held" || approvable),
+      })
+    : "";
   // The check is where a held review is approved and a failed one re-run, so
   // it leads in those states; the pull request is the way back otherwise.
   const checkAction =
@@ -308,6 +314,8 @@ function ReviewReport({
           {MAX_STORED_BUMPS} per review, open holds first.
         </Muted>
       ) : null}
+
+      {comparisons ? <Muted class="text-[13px] m-0">{comparisons}</Muted> : null}
 
       {settled && partial ? (
         <ReviewCoverage
@@ -420,7 +428,7 @@ function ReviewHeadline({
       : !approvable
         ? "The check can't show everything held, so it can't be approved. Split the pull request into smaller ones."
         : review.heldCount > 0
-          ? "Read the diffs below, then choose Approve held updates on the GitHub check. Anyone with write access to the repository can approve."
+          ? "Check each hold below. Choosing Approve held updates on GitHub accepts any gaps in those comparisons. Anyone with write access to the repository can approve."
           : "Approving on the GitHub check accepts the unread changes listed below; changing the files so Drydock can read them gets them reviewed instead.";
     return (
       <Alert tone="warn">

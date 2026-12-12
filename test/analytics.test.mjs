@@ -160,6 +160,7 @@ describe("recordProductEvent", () => {
         aiFindingCount: 0,
       },
       { name: "npm_connection.validated", organizationId: "org_1", outcome: "ok" },
+      { name: "public_diff.setup_requested", setup: "npm", action: "register" },
       {
         name: "public_diff.viewed",
         ecosystem: "npm",

@@ -34,11 +34,10 @@ describe("dashboard onboarding contracts", () => {
     expect(gettingStartedSource).toContain("separately in npm with your own 2FA");
   });
 
-  test("closes on the first review and never waits for a decision", () => {
+  test("only retires setup automatically after a staged or gated scan", () => {
     expect(dashboardSource).not.toContain("hasAnyDecision");
     expect(dashboardSource).not.toContain("resolveHasAnyDecision");
-    expect(dashboardSource).toContain("if (scans.hasAnyScan.value !== true) return;");
-    expect(dashboardSource).toContain("closeGettingStartedPanel();");
+    expect(dashboardSource).toContain("overview.overview.value?.hasPrepublishScan");
   });
 
   test("leads with the step that needs no token and no staged release", () => {
@@ -64,7 +63,7 @@ describe("dashboard onboarding contracts", () => {
   });
 
   test("keeps a way to start a published review once onboarding closes", () => {
-    expect(dashboardSource).toContain("!gettingStartedPanelOpen.value");
+    expect(dashboardSource).toContain('onboarding.value !== "first"');
     expect(dashboardSource).toContain(
       "<PublishedReviewForm npmScope={npmScope} docsLink={false} />",
     );

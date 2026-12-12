@@ -99,7 +99,8 @@ export default function DocsPage() {
           </h1>
           <p class="text-[17px] text-ink-muted max-w-[620px] leading-[1.6] m-0">
             Compare package contents before publishing a release or merging a dependency update.
-            Choose a workflow gate, npm staging, or a public package diff.
+            Start with a public package diff, then set up reviews for your releases or dependency
+            PRs.
           </p>
           <p class="m-0 font-mono text-[11px] text-ink-subtle tracking-[0.02em]">
             npm, PyPI, and VS Code · Setup steps and workflow examples
@@ -119,7 +120,7 @@ export default function DocsPage() {
               Learn what Drydock inspects and how a maintainer makes the call.
             </JourneyCard>
             <JourneyCard number="03" href="#choose-path" title="Choose your setup">
-              Pick the enforced Workflow Gate or advisory Stage Watchtower.
+              Compare npm staging with reviews in GitHub Actions.
             </JourneyCard>
           </nav>
         </div>

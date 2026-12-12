@@ -210,6 +210,7 @@ export function renderInput(
 ): RenderDependencyReviewInput {
   return {
     bumps,
+    totalUpdates: approvedBy ? context.review.bumpCount : bumps.length,
     conclusion,
     approvedBy,
     unreadLockfiles: collected.unreadLockfiles,

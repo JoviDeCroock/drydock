@@ -53,6 +53,57 @@ async function fetchWorker(url: string, requestEnv: Cloudflare.Env = env): Promi
   return res;
 }
 
+describe("public comparison setup choices", () => {
+  test("counts only activated setup links with fixed destinations and no identifying data", async () => {
+    const points: AnalyticsEngineDataPoint[] = [];
+    const analyticsEnv = {
+      ...assetEnv,
+      PRODUCT_ANALYTICS: {
+        writeDataPoint: (point: AnalyticsEngineDataPoint) => points.push(point),
+      },
+    } as unknown as Cloudflare.Env;
+
+    async function navigate(path: string, override: Record<string, string> = {}) {
+      const ctx = createExecutionContext();
+      const request = new Request("https://drydock.org" + path, {
+        headers: {
+          "sec-fetch-mode": "navigate",
+          "sec-fetch-site": "same-origin",
+          "sec-fetch-user": "?1",
+          ...override,
+        },
+      });
+      const res = await worker.fetch(request, analyticsEnv, ctx);
+      await waitOnExecutionContext(ctx);
+      expect(res.status).toBe(200);
+    }
+
+    await navigate("/docs");
+    await navigate("/docs?setup=unexpected");
+    await navigate("/register?setup=renovate");
+    await navigate("/dashboard?setup=npm");
+    await navigate("/docs?setup=npm", { "sec-fetch-user": "" });
+    await navigate("/docs?setup=npm", { "sec-fetch-site": "cross-site" });
+    await navigate("/docs?setup=npm", { "sec-fetch-mode": "cors" });
+    expect(points).toHaveLength(0);
+
+    await navigate("/register?setup=npm&returnTo=%2Fdiff%2Fexample%2F1%2F2");
+    await navigate("/register?setup=pypi");
+    await navigate("/pypi-release-security?setup=pypi");
+    await navigate("/docs?setup=npm");
+    await navigate("/docs?setup=renovate");
+    await navigate("/docs?setup=dependabot");
+    expect(points.map((point) => point.blobs?.slice(1))).toEqual([
+      ["public_diff.setup_requested", "", "", "npm", "register"],
+      ["public_diff.setup_requested", "", "", "pypi", "register"],
+      ["public_diff.setup_requested", "", "", "pypi", "guide"],
+      ["public_diff.setup_requested", "", "", "npm", "guide"],
+      ["public_diff.setup_requested", "", "", "renovate", "guide"],
+      ["public_diff.setup_requested", "", "", "dependabot", "guide"],
+    ]);
+  });
+});
+
 describe("canonical domain routing", () => {
   test("redirects legacy host requests to drydock.org", async () => {
     const res = await fetchWorker("https://drydock.resynapse.dev/dashboard/scans/123?tab=report");

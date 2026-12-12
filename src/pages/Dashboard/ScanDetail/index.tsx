@@ -1,5 +1,14 @@
 import { StandalonePackageManagement } from "../../../features/package-claims/PackageManagement";
 import { useModel } from "@preact/signals";
+import { useEffect } from "preact/hooks";
+import { normalizeRole, roleCanManageIntegrations } from "../../../../server/lib/auth/roles";
+import {
+  gettingStartedDone,
+  markGettingStartedDone,
+  publisherOnboarding,
+} from "../../../models/getting-started";
+import { ScanOverviewModel } from "../../../models/scan-overview";
+import { NextReleasePrompt } from "../GettingStarted";
 import { useLocation, useRoute } from "preact-iso";
 import { ScanDetailModel, type ScanDetailModelInstance } from "../../../models/scan";
 import {
@@ -147,12 +156,43 @@ function ScanDetailView({ id, organizationId }: { id: string; organizationId: st
       <ScanHeader model={model} view={view} />
       <ScanNotices model={model} view={view} />
       <ScanReport model={model} view={view} />
+      <PublishedReviewFollowUp model={model} view={view} organizations={organizations} />
       <ScanDialogs model={model} view={view} />
     </PageShell>
   );
 }
 
 type SectionProps = { model: ScanDetailModelInstance; view: ScanDetailView };
+
+// A saved public comparison can be the first signed-in page. Only fetch
+// history when this report could lead to a new npm connection.
+function PublishedReviewFollowUp({
+  model,
+  view,
+  organizations,
+}: SectionProps & { organizations: InstanceType<typeof OrganizationModel> }) {
+  const overview = useModel(ScanOverviewModel);
+  const detail = model.detail.value;
+  const active = organizations.active.value;
+  const summary = view.summary.value;
+  const done = gettingStartedDone.value;
+  const eligible =
+    !done &&
+    active &&
+    !active.npmConnectionConfigured &&
+    roleCanManageIntegrations(normalizeRole(active.role)) &&
+    detail?.scan.organizationId === active.id &&
+    detail.scan.status === "complete" &&
+    detail.scan.source === "published" &&
+    !detail.postRelease &&
+    summary?.stagedPublish?.ecosystem === "npm";
+  useEffect(() => {
+    if (eligible) void overview.refresh();
+  }, [eligible, overview]);
+  if (!eligible || publisherOnboarding(overview.overview.value, true, true, done) !== "next")
+    return null;
+  return <NextReleasePrompt connected={false} onDismiss={markGettingStartedDone} />;
+}
 
 function ScanHeader({ model, view }: SectionProps) {
   const detail = model.detail.value;

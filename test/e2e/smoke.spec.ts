@@ -50,6 +50,83 @@ const now = "2026-06-15T12:00:00.000Z";
 const shareToken = "s".repeat(43);
 const longFindingEvidence = `4278592 byte binary; sha256 ${"c".repeat(64)}`;
 
+test("a public npm comparison offers both setup paths and preserves the pair through signup", async ({
+  page,
+}) => {
+  const packageName = "@drydock/example";
+  const pair = "/diff/@drydock/example/1.0.0/1.1.0";
+  const errors: string[] = [];
+  page.on("pageerror", (error) => errors.push(error.message));
+  let lookups = 0;
+  await page.route("**/api/public/v1/package-diff/versions?*", async (route) => {
+    lookups++;
+    const name = new URL(route.request().url()).searchParams.get("package");
+    await route.fulfill({
+      json: {
+        ecosystem: "npm",
+        packageName: name,
+        versions: [
+          { version: "1.1.0", distTags: ["latest"] },
+          { version: "1.0.0", distTags: [] },
+        ],
+        suggested: { from: "1.0.0", to: "1.1.0" },
+      },
+    });
+  });
+  await page.route("**/api/public/v1/package-diff?*", (route) =>
+    route.fulfill({
+      json: {
+        ecosystem: "npm",
+        packageName,
+        fromVersion: "1.0.0",
+        toVersion: "1.1.0",
+        diff: [],
+        findings: [],
+        notices: [],
+        packageJsonDiff: { scripts: [], dependencies: [] },
+        risk: { releaseRisk: "low", artifactRisk: "low" },
+      },
+    }),
+  );
+  await page.route("**/public/badge-verdict/**", (route) =>
+    route.fulfill({ json: { verdict: null } }),
+  );
+  await Promise.all([page.waitForResponse("**/api/auth/get-session"), page.goto("/")]);
+  const input = page.getByLabel("Public npm package");
+  await input.fill("../docs");
+  await input.press("Enter");
+  await expect(input).toHaveAttribute("aria-invalid", "true");
+  expect(lookups).toBe(0);
+  await input.fill(" " + packageName + " ");
+  await page.getByRole("button", { name: "Compare latest releases" }).click();
+  await expect(page).toHaveURL(pair);
+  const next = page.getByRole("region", { name: "Next steps" });
+  await expect(next.getByRole("heading", { name: "I publish this package" })).toBeVisible();
+  expect(lookups).toBe(1);
+  await expect(next.getByRole("link", { name: "Add to Dependabot" })).toHaveAttribute(
+    "href",
+    "/docs?setup=dependabot#dependabot-diff-links",
+  );
+  await expect(next.getByRole("link", { name: "Set up npm staging" })).toHaveAttribute(
+    "href",
+    "/docs?setup=npm#staged-setup",
+  );
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(
+    true,
+  );
+  await next.getByRole("link", { name: "Add to Renovate" }).click();
+  await expect(page.locator("#renovate-diff-links")).toBeInViewport();
+  await page.goBack();
+  await next.getByRole("link", { name: "Review my next release" }).click();
+  await expect(page).toHaveURL(/\/register\?/);
+  expect(new URL(page.url()).searchParams.get("returnTo")).toBe(pair);
+  await expect(page.getByRole("link", { name: "Sign in", exact: true })).toHaveAttribute(
+    "href",
+    "/login?returnTo=" + encodeURIComponent(pair),
+  );
+  expect(errors).toEqual([]);
+});
+
 test("homepage copy and metadata stay consistent across hydration and client navigation", async ({
   page,
 }) => {
@@ -88,7 +165,7 @@ test("homepage copy and metadata stay consistent across hydration and client nav
     ]) {
       await expect(page.locator(selector)).toHaveAttribute(
         "content",
-        "Inspect changed files and supply-chain findings. Try a public package diff without an account or installation. Add a review to your built release when you’re ready to publish.",
+        "Compare the files, scripts and dependencies in two releases. Inspect your own package before publishing or check a dependency before upgrading.",
       );
     }
     expect(

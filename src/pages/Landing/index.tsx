@@ -11,6 +11,7 @@ import { IncidentDiffCards } from "../../features/incident-diffs/IncidentDiffCar
 import { DependencyPrIntegrations } from "../../features/dependency-pr-integrations/DependencyPrIntegrations";
 import { MarketingHeaderActions } from "../MarketingHeaderActions";
 import { useAuthedSession } from "../useAuthedSession";
+import { LatestNpmDiff } from "./LatestNpmDiff";
 import { ScanPreview } from "./ScanPreview";
 import { UsedBy } from "./UsedBy";
 
@@ -34,31 +35,22 @@ export default function LandingPage() {
         >
           {homePageSeo.description}
         </p>
-        <MonoDetail
-          parts={[
-            "Workflow Gate — enforced",
-            "Stage Watchtower — advisory",
-            "no publish credential",
-          ]}
-        />
-        <div class="flex flex-wrap gap-3 mt-2">
+        <LatestNpmDiff />
+        <div class="flex flex-wrap gap-4 text-[13px]">
+          <a id="landing-diff-action" href="/diff" class="underline">
+            Choose versions, PyPI or atpm
+          </a>
           <Show
             when={authed}
             fallback={
-              <>
-                <LinkButton id="landing-diff-action" href="/diff">
-                  Diff a package
-                </LinkButton>
-                <LinkButton href="/register" variant="secondary">
-                  Create account
-                </LinkButton>
-                <LinkButton href="/login" variant="ghost">
-                  Sign in
-                </LinkButton>
-              </>
+              <a href="/npm-staged-publishing" class="underline">
+                Review my next release
+              </a>
             }
           >
-            <LinkButton href="/dashboard">Open reviews</LinkButton>
+            <a href="/dashboard" class="underline">
+              Open reviews
+            </a>
           </Show>
         </div>
       </section>
@@ -77,7 +69,7 @@ export default function LandingPage() {
         </p>
         <IncidentDiffCards />
         <LinkButton href="/diff" variant="ghost" size="sm" class="self-start -ml-2.5">
-          Diff a package →
+          Diff a package
         </LinkButton>
       </section>
 
@@ -106,72 +98,32 @@ export default function LandingPage() {
           available provenance evidence alongside the package diff. A compromised build dependency
           can still produce an attested release, so reviewers need to inspect the contents too.
         </p>
-        <LinkButton
-          href="/npm-trusted-publishing"
-          variant="ghost"
-          size="sm"
-          class="self-start -ml-2.5"
-        >
-          Pin publishing to a reviewed workflow →
-        </LinkButton>
       </section>
 
       <section aria-label="How it works" class="flex flex-col gap-5">
-        <SectionLabel as="h2">How it works</SectionLabel>
+        <SectionLabel as="h2">Review your next npm release</SectionLabel>
         <HowSteps
           items={[
             {
-              title: "Choose where to review",
+              title: "Stage a private candidate",
               body: (
                 <>
-                  Workflow Gate pauses a configured GitHub publish job while you review its uploaded
-                  artifacts. Stage Watchtower reviews a private npm staged package; npm controls
-                  approval and publication.
+                  Connect read-only npm access to Drydock. Run{" "}
+                  <code class="font-mono text-ink">npm stage publish</code> in your package
+                  directory to send the candidate to npm for approval.
                 </>
               ),
             },
             {
-              title: "Inspect the package diff",
-              body: (
-                <>
-                  Compare the candidate with its published baseline and inspect findings such as new
-                  install scripts or credential reads. Findings point to the relevant files and
-                  lines when available. Drydock reads package contents without executing them.
-                </>
-              ),
+              title: "Inspect what changed",
+              body: "Drydock compares the staged tarball with the published release without running package code. Open a finding to check the relevant files and lines.",
             },
             {
-              title: "Record your decision",
-              body: (
-                <>
-                  Approve or reject the protected GitHub job in Drydock. For npm staging, record
-                  your review here and approve or reject separately in npm with 2FA.
-                </>
-              ),
+              title: "Decide on npm",
+              body: "Record your recommendation in Drydock. The review is advisory. Approve or reject the release separately on npm with 2FA.",
             },
           ]}
         />
-      </section>
-
-      <section aria-label="Release integrations" class="flex flex-col gap-4">
-        <SectionLabel as="h2">Release integrations</SectionLabel>
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <RegistryCard title="Workflow Gate — enforced: npm, PyPI & VS Code">
-            Configure a GitHub Environment to hold your publish job after CI builds and uploads the
-            artifacts. GitHub lets that job continue with its own credentials when you approve, and
-            blocks it when you reject. Your repository admins control that rule, and other
-            publication paths remain outside this gate.
-          </RegistryCard>
-          <RegistryCard title="Stage Watchtower — advisory: npm">
-            A maintainer runs <code class="font-mono text-[12px] text-ink">npm stage publish</code>{" "}
-            to upload a private candidate. Drydock reviews the tarball and records your decision.
-            You approve or reject independently in npm with 2FA, which also permits manual
-            publication outside staging.
-          </RegistryCard>
-        </div>
-        <LinkButton href="/docs" variant="ghost" size="sm" class="self-start -ml-2.5">
-          Read the docs →
-        </LinkButton>
       </section>
 
       <section aria-label="Safeguards" class="flex flex-col gap-4">
@@ -185,8 +137,7 @@ export default function LandingPage() {
             Reports keep redacted review evidence instead of raw release archives.
           </StatusStripItem>
           <StatusStripItem label="approval" status="human" tone="neutral">
-            Maintainers make the release decision: npm 2FA for a stage publish or the CI gate for
-            workflow releases.
+            Only a maintainer can approve a staged release on npm. Drydock never publishes.
           </StatusStripItem>
         </StatusStrip>
       </section>
@@ -197,15 +148,14 @@ export default function LandingPage() {
           Add a review to your next release.
         </h2>
         <p class="m-0 text-[14px] text-ink-muted leading-[1.65] max-w-[620px]">
-          Set up a GitHub workflow gate or connect npm staging to review your next candidate.
-          Drydock never holds the credential that publishes it.
+          Read the diff while your package is still private on npm. You keep the publish credential.
         </p>
         <div class="flex gap-3 mt-1">
           <Show
             when={authed}
             fallback={
               <>
-                <LinkButton href="/register">Review my next release</LinkButton>
+                <LinkButton href="/register">Set up release reviews</LinkButton>
                 <LinkButton href="/docs" variant="secondary">
                   Read the docs
                 </LinkButton>
@@ -215,7 +165,12 @@ export default function LandingPage() {
             <LinkButton href="/dashboard">Open reviews</LinkButton>
           </Show>
         </div>
-        <MonoDetail parts={["read-only tokens", "you keep the final approval"]} />
+        <a
+          class="text-[13px] text-ink-muted underline self-start"
+          href="/github-actions-package-gate"
+        >
+          Publishing from GitHub Actions?
+        </a>
       </section>
     </PageShell>
   );
@@ -245,15 +200,6 @@ function HowSteps({ items }: { items: Array<{ title: string; body: ComponentChil
         </li>
       ))}
     </ol>
-  );
-}
-
-function RegistryCard({ title, children }: { title: string; children: ComponentChildren }) {
-  return (
-    <Card as="article" padding="compact" class="flex flex-col gap-2">
-      <h2 class="text-base font-medium tracking-[-0.005em] m-0">{title}</h2>
-      <p class="text-[13px] text-ink-muted leading-[1.55] m-0">{children}</p>
-    </Card>
   );
 }
 

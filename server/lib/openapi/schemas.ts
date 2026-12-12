@@ -184,6 +184,8 @@ export const ScanList = z
 export const ScanOverview = z
   .looseObject({
     totalScans: z.number().int(),
+    hasPrepublishScan: z.boolean(),
+    hasPublishedNpmReview: z.boolean(),
     windowDays: z.number().int(),
     waiting: z.looseObject({ count: z.number().int(), oldestCompletedAt: nullableIsoDateTime }),
     validating: z.looseObject({ count: z.number().int(), reviewReady: z.number().int() }),

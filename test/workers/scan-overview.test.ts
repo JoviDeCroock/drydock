@@ -15,6 +15,7 @@ const HOUR_MS = 60 * 60 * 1000;
 
 interface SeedScan {
   source?: ScanSource;
+  stageId?: string;
   status?: "pending" | "running" | "complete" | "failed";
   decision?: "publish" | "no_publish" | null;
   decidedAt?: Date | null;
@@ -32,7 +33,7 @@ async function seedScan(owner: SeededUser, input: SeedScan = {}) {
   const status = input.status ?? "complete";
   await db.insert(schema.scans).values({
     id,
-    stageId: `stage-${id.slice(-12)}`,
+    stageId: input.stageId ?? `stage-${id.slice(-12)}`,
     organizationId: owner.organizationId,
     ownerUserId: owner.userId,
     packageName: "@drydock/overview",
@@ -68,6 +69,8 @@ describe("getScanOverview", () => {
     const owner = await seedUser();
     expect(await overview(owner)).toEqual({
       totalScans: 0,
+      hasPrepublishScan: false,
+      hasPublishedNpmReview: false,
       windowDays: 30,
       waiting: { count: 0, oldestCompletedAt: null },
       validating: { count: 0, reviewReady: 0 },
@@ -75,6 +78,35 @@ describe("getScanOverview", () => {
       decided: { count: 0, approved: 0, rejected: 0, medianDecisionMs: null },
     });
   });
+
+  test.each(["manual", "auto_discovery", "workflow_gate"] as const)(
+    "distinguishes a saved npm comparison from an older %s review across all filters",
+    async (source) => {
+      const owner = await seedUser();
+      await seedScan(await seedUser(), { source });
+      await seedScan(owner, { source: "published", stageId: "published:pypi:somepackage@1.2.0" });
+      await seedScan(owner, {
+        source: "published",
+        stageId: "published:npm:somepackage@1.3.0",
+        status: "failed",
+      });
+      expect(await overview(owner)).toMatchObject({
+        hasPrepublishScan: false,
+        hasPublishedNpmReview: false,
+      });
+      await seedScan(owner, { source: "published", stageId: "published:npm:@acme/cli@2.0.0" });
+      expect(await overview(owner)).toMatchObject({
+        hasPrepublishScan: false,
+        hasPublishedNpmReview: true,
+      });
+      const old = new Date(NOW.getTime() - 90 * DAY_MS);
+      await seedScan(owner, { source, decision: "publish", createdAt: old, decidedAt: old });
+      expect(await overview(owner)).toMatchObject({
+        hasPrepublishScan: true,
+        hasPublishedNpmReview: true,
+      });
+    },
+  );
 
   test("counts only the organization's own scans", async () => {
     const owner = await seedUser();

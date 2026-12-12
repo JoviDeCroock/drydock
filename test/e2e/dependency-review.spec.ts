@@ -192,6 +192,11 @@ test("dependency review detail lists each bump's verdict as text", async ({ page
     "https://github.com/acme/web/runs/7",
   );
   await expect(page.getByText("Over the per-PR review limit.")).toBeVisible();
+  await expect(
+    page.getByText(
+      "2 compared · 1 unreviewed. 1 exceeded the review limit. Split the pull request into smaller ones.",
+    ),
+  ).toBeVisible();
   // Package text renders as text, never markup.
   await expect(page.getByText("@acme/<img src=x onerror=alert(1)>")).toBeVisible();
   await expect(
@@ -329,6 +334,7 @@ test("updates allowed by policy are not described as clear", async ({ page }) =>
     ),
   ).toBeVisible();
   await expect(page.getByText("All 3 updates are clear.")).toHaveCount(0);
+  await expect(page.getByText("1 compared · 1 new package · 1 unreviewed.")).toBeVisible();
   await expect(page.getByRole("heading", { name: "Not reviewed 1" })).toBeVisible();
   await expect(page.getByRole("heading", { name: "New packages 1" })).toBeVisible();
   await page.goto("/dashboard/dependency-reviews");

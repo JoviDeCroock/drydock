@@ -1,11 +1,61 @@
-import { hasCheckablePin } from "./evidence";
+import { hasCheckablePin, hasUnreadContent } from "./evidence";
 import type {
   BumpEvidence,
   BumpVerdict,
   DependencyBump,
   HoldReason,
+  ReviewedBump,
   UnreviewedReason,
 } from "./types";
+
+/**
+ * Coverage is independent of policy. Approving a hold never fills in a missing
+ * diff, and one bump can have several hold reasons but only one comparison.
+ */
+export function comparisonSummary(
+  bumps: readonly ReviewedBump[],
+  { total = bumps.length, guidance = true }: { total?: number; guidance?: boolean } = {},
+): string {
+  let compared = 0;
+  let partial = 0;
+  let added = 0;
+  let repinned = 0;
+  let unreviewed = 0;
+  let overLimit = 0;
+  let failed = 0;
+  for (const { bump, verdict } of bumps) {
+    const reason = "unreviewed" in verdict ? verdict.unreviewed : undefined;
+    if (reason === "over-cap" || (verdict.status === "hold" && verdict.pastReviewLimit)) {
+      overLimit++;
+    }
+    if (reason === "failed" || reason === "timed-out") failed++;
+
+    if ("evidence" in verdict && verdict.evidence) {
+      if (hasUnreadContent(verdict.evidence)) partial++;
+      else compared++;
+    } else if (reason || bump.fromVersion !== null) unreviewed++;
+    else if (bump.repinned) repinned++;
+    else added++;
+  }
+  if (compared === total) return "";
+  const counts = [
+    compared && `${compared} compared`,
+    partial && `${partial} partially compared`,
+    added && `${added} new ${added === 1 ? "package" : "packages"}`,
+    repinned && `${repinned} changed ${repinned === 1 ? "pin" : "pins"}`,
+    unreviewed && `${unreviewed} unreviewed`,
+  ].filter(Boolean);
+  return [
+    bumps.length < total && `Counts cover ${bumps.length} of ${total} updates.`,
+    counts.length && `${counts.join(" · ")}.`,
+    overLimit &&
+      `${overLimit} exceeded the review limit.${guidance ? " Split the pull request into smaller ones." : ""}`,
+    failed &&
+      `${failed} ${failed === 1 ? "comparison" : "comparisons"} failed or timed out.${guidance ? " Use Re-run on GitHub to retry." : ""}`,
+  ]
+    .filter(Boolean)
+    .join(" ");
+}
 
 /** The stored bump fields the wording reads. */
 type WordedBump = Pick<
