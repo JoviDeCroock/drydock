@@ -159,6 +159,7 @@ export default function DashboardPage() {
 
   return (
     <PageShell
+      class="max-sm:gap-4"
       headerActions={
         <AppHeaderActions
           current="reviews"
@@ -191,12 +192,12 @@ export default function DashboardPage() {
               />
             )}
           </Show>
-          <NpmConnectionCallout npm={npm} personalWorkspace={personalWorkspace} />
           <OverviewStrip
             overview={overview.overview}
             loaded={overview.loaded}
             error={overview.error}
           />
+          <NpmConnectionCallout npm={npm} personalWorkspace={personalWorkspace} />
           <RecentReviewsSection
             scans={scans}
             stagedPublishes={stagedPublishes}
@@ -229,14 +230,7 @@ export default function DashboardPage() {
 }
 
 function DashboardHeader() {
-  return (
-    <header class="flex flex-col gap-2 max-w-[640px]">
-      <h1 class="text-3xl font-semibold tracking-[-0.02em] m-0">Release reviews</h1>
-      <Muted class="text-[14px] leading-[1.55] m-0">
-        Read the changes in release candidates and published packages before recording a decision.
-      </Muted>
-    </header>
-  );
+  return <h1 class="text-3xl font-semibold tracking-[-0.02em] m-0">Release reviews</h1>;
 }
 
 async function discoverStagedPublishes(
@@ -319,11 +313,20 @@ function RecentReviewsSection({
 
   return (
     <Card as="section" padding="none" class="overflow-hidden">
-      <div class="px-5 py-4 flex flex-col gap-3 md:flex-row md:items-center">
-        <SectionLabel as="h2" class="flex-1 min-w-0 after:hidden">
+      <div class="px-4 sm:px-5 py-3 flex flex-wrap items-center gap-2">
+        <h2 class="m-0 flex-1 text-[16px] font-medium tracking-[-0.01em] whitespace-nowrap">
           Recent reviews
-        </SectionLabel>
-        <div class="flex flex-wrap items-center gap-2 shrink-0">
+        </h2>
+        <Button
+          variant="ghost"
+          size="sm"
+          onClick={() => void scans.refresh()}
+          disabled={scans.refreshing.value}
+          title="Reload the reviews list"
+        >
+          {scans.refreshing.value ? "Refreshing…" : "Refresh list"}
+        </Button>
+        <div class="flex flex-wrap items-center gap-2 max-sm:w-full">
           <ScanStateSelect
             value={scans.filter.value}
             disabled={scans.refreshing.value}
@@ -356,7 +359,7 @@ function RecentReviewsSection({
               disabled={discoveryRefreshing}
               title="Find staged npm publishes and start reviews"
             >
-              {discoveryRefreshing ? "Checking npm…" : "Check npm"}
+              {discoveryRefreshing ? "Checking npm…" : "Check npm for releases"}
             </Button>
           ) : (
             <Muted class="text-[13px] m-0">
@@ -370,15 +373,6 @@ function RecentReviewsSection({
               )}
             </Muted>
           )}
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => void scans.refresh()}
-            disabled={scans.refreshing.value}
-            title="Reload the reviews list"
-          >
-            {scans.refreshing.value ? "Refreshing…" : "Refresh"}
-          </Button>
         </div>
       </div>
       {showDiscoveryFeedback ? (
@@ -401,6 +395,7 @@ function RecentReviewsSection({
         {scans.scans.value.length ? (
           <ScanRows
             scans={scans.scans.value}
+            showUndecided={scans.filter.value !== "undecided"}
             quickDecisionScanId={quickDecisionScan.value?.id ?? null}
             decisionSaving={scans.decisionStatus.value === "saving"}
             deleteBusy={scans.deleteStatus.value === "deleting"}
@@ -506,12 +501,15 @@ function ScanStateSelect({
   onChange: (filter: ScanDecisionFilter) => void;
 }) {
   return (
-    <label class="flex items-center gap-2">
+    <label class="flex items-center gap-2 max-sm:flex-1 min-w-[110px]">
       <span class="sr-only">Review state</span>
-      <span aria-hidden class="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-subtle">
+      <span
+        aria-hidden
+        class="hidden min-[390px]:inline font-mono text-[11px] uppercase tracking-[0.1em] text-ink-subtle"
+      >
         State
       </span>
-      <span class="w-[200px]">
+      <span class="min-w-0 w-full sm:w-[200px]">
         <Select
           id="scan-state-filter"
           size="sm"
@@ -569,7 +567,7 @@ function NpmConnectionCallout({
   return (
     <Show when={() => npmConnectionNotice(npm.connection.value, personalWorkspace.value)}>
       {(notice) => (
-        <Alert tone="warn">
+        <Alert tone="warn" inline={notice === "choice"}>
           {notice === "unvalidated" ? (
             <>
               <strong>Check npm is paused:</strong> the stored token has not passed validation;
@@ -581,10 +579,7 @@ function NpmConnectionCallout({
               confirm this personal workspace for automatic reviews in{" "}
             </>
           ) : notice === "choice" ? (
-            <>
-              <strong>Automatic scans are off</strong> until you confirm this personal workspace for
-              npm reviews in{" "}
-            </>
+            <>Automatic scans are off. Confirm this workspace in </>
           ) : (
             <>
               <strong>npm discovery is paused</strong> because the stored token is invalid;
@@ -608,10 +603,10 @@ function formatStartedScanLabel(scan: { packageName: string | null; version: str
 
 // Reviewing a release that is already public needs no token and no staged
 // candidate, so it stays available after onboarding: the same persisted review
-// the first-run panel starts, in the same card anatomy as the publication monitor.
+// the first-run panel starts.
 function ReviewPublishedSection({ npmScope }: { npmScope: string | null }) {
   return (
-    <Card as="section" padding="compact" class="flex flex-col gap-3 md:flex-row md:items-center">
+    <section class="flex flex-col gap-3 py-3 md:flex-row md:items-center">
       <div class="flex-1 min-w-0 flex flex-col gap-1">
         <SectionLabel as="h2" class="after:hidden">
           Review a published release
@@ -624,7 +619,7 @@ function ReviewPublishedSection({ npmScope }: { npmScope: string | null }) {
       <div class="shrink-0">
         <PublishedReviewForm npmScope={npmScope} docsLink={false} />
       </div>
-    </Card>
+    </section>
   );
 }
 
@@ -638,6 +633,7 @@ function ReviewPublishedSection({ npmScope }: { npmScope: string | null }) {
  */
 function ScanRows({
   scans,
+  showUndecided,
   quickDecisionScanId,
   decisionSaving,
   deleteBusy,
@@ -645,6 +641,7 @@ function ScanRows({
   onDelete,
 }: {
   scans: ScanListItem[];
+  showUndecided: boolean;
   quickDecisionScanId: string | null;
   decisionSaving: boolean;
   deleteBusy: boolean;
@@ -656,96 +653,96 @@ function ScanRows({
       {scans.map((scan) => (
         <li
           key={scan.id}
-          class="border-b border-border last:border-b-0 px-5 py-3.5 transition-colors duration-150 hover:bg-surface-2"
+          class="border-b border-border last:border-b-0 px-4 sm:px-5 py-3.5 transition-colors duration-150 hover:bg-surface-2"
         >
-          <div class="flex flex-wrap items-start justify-between gap-x-4 gap-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2">
             <div class="flex min-w-0 flex-col gap-1.5">
               <div class="flex flex-wrap items-center gap-x-2.5 gap-y-1.5 min-w-0">
                 <ScanRiskChip scan={scan} />
                 {scan.packageName ? (
                   <ScanPackageName scan={scan} packageName={scan.packageName} />
                 ) : null}
-                {scan.packageName && !scan.stagedVersion ? null : <ScanReviewLink scan={scan} />}
-                {scan.previousVersion ? (
-                  <span class="font-mono text-[11px] text-ink-subtle whitespace-nowrap">
-                    from {scan.previousVersion}
-                  </span>
-                ) : null}
-                <ScanDiffSummary scan={scan} />
+                <span class="inline-flex min-w-0 flex-wrap items-baseline gap-1.5">
+                  {scan.previousVersion ? (
+                    <span class="font-mono text-[12px] text-ink-muted [overflow-wrap:anywhere]">
+                      {scan.previousVersion}
+                      {scan.stagedVersion ? " →" : ""}
+                    </span>
+                  ) : null}
+                  {scan.packageName && !scan.stagedVersion ? null : <ScanReviewLink scan={scan} />}
+                </span>
                 <RegistryStatusBadge scan={scan} />
               </div>
-              <p class="m-0 font-mono text-[11px] text-ink-subtle">{scanMetaLine(scan)}</p>
+              <ScanDiffSummary scan={scan} />
             </div>
-            <div class="flex items-center gap-3">
+            <div class="flex flex-wrap items-center gap-2 max-sm:w-full">
+              <span class="mr-auto sm:mr-3 text-[12px] text-ink-muted">{scanMetaLine(scan)}</span>
               <DecisionState decision={scan.decision} decidedAt={scan.decidedAt} />
-              {/* The Decide button is what says "undecided" on a row; a gate or
-                  superseded review offers none here, so it says so in words. */}
-              {!scan.decision && scan.status === "complete" && !canQuickDecide(scan) ? (
+              {!scan.decision &&
+              scan.status === "complete" &&
+              (!canQuickDecide(scan) || showUndecided) ? (
                 <p class="m-0 font-mono text-[11px] text-ink-subtle whitespace-nowrap">
                   {scan.registryStatusSupersededAt != null ? "superseded" : "undecided"}
                 </p>
               ) : null}
-              {scan.status === "failed" ? (
-                // A failed row has no decision to record; the review page says
-                // why it failed and offers Review again when a fresh start can
-                // get past the failure, which the list projection cannot tell.
+              {scan.status === "failed" || scan.status === "complete" ? (
                 <LinkButton
-                  variant="secondary"
+                  variant={
+                    (scan.riskSummary?.releaseRisk ?? scan.risk) === "low" ? "ghost" : "secondary"
+                  }
                   size="sm"
                   href={scanDetailPath(scan.id, scan.organizationId)}
                 >
-                  Open review
+                  Open review <span aria-hidden>→</span>
                 </LinkButton>
               ) : null}
-              {canQuickDecide(scan) ? (
-                // Secondary on every row: one action repeated down a list is
-                // not the page's primary action.
-                <Button
-                  variant="secondary"
-                  size="sm"
-                  onClick={() => onQuickDecide(scan)}
-                  disabled={decisionSaving}
-                  title="Record a decision without leaving the dashboard"
+              {scan.status !== "complete" || canQuickDecide(scan) || scan.packageName ? (
+                <Menu
+                  align="end"
+                  triggerAriaLabel={`More actions for ${scan.packageName || scan.stageId}`}
+                  triggerVariant="icon"
+                  trigger={() => (
+                    <span aria-hidden="true" class="text-[13px] leading-none">
+                      ⋯
+                    </span>
+                  )}
                 >
-                  {decisionSaving && quickDecisionScanId === scan.id
-                    ? "Saving…"
-                    : scan.decision
-                      ? "Update"
-                      : "Decide"}
-                </Button>
+                  {canQuickDecide(scan) ? (
+                    <MenuItem
+                      onSelect={() => onQuickDecide(scan)}
+                      aria-haspopup="dialog"
+                      disabled={decisionSaving}
+                    >
+                      {decisionSaving && quickDecisionScanId === scan.id
+                        ? "Saving…"
+                        : scan.decision
+                          ? "Update decision"
+                          : "Record decision"}
+                    </MenuItem>
+                  ) : null}
+                  {scan.status === "failed" || scan.status === "complete" ? null : (
+                    <MenuLink href={scanDetailPath(scan.id, scan.organizationId)}>
+                      Open review
+                    </MenuLink>
+                  )}
+                  {scan.packageName ? (
+                    <MenuLink
+                      href={packageReleasesPath(
+                        scan.packageName,
+                        scan.ecosystem,
+                        scan.organizationId,
+                      )}
+                    >
+                      Release history
+                    </MenuLink>
+                  ) : null}
+                  {scan.status === "failed" ? (
+                    <MenuItem tone="danger" onSelect={() => onDelete(scan)} disabled={deleteBusy}>
+                      Delete review
+                    </MenuItem>
+                  ) : null}
+                </Menu>
               ) : null}
-              <Menu
-                align="end"
-                triggerAriaLabel={`More actions for ${scan.packageName || scan.stageId}`}
-                triggerVariant="icon"
-                trigger={() => (
-                  <span aria-hidden="true" class="text-[13px] leading-none">
-                    ⋯
-                  </span>
-                )}
-              >
-                {scan.status === "failed" ? null : (
-                  <MenuLink href={scanDetailPath(scan.id, scan.organizationId)}>
-                    Open review
-                  </MenuLink>
-                )}
-                {scan.packageName ? (
-                  <MenuLink
-                    href={packageReleasesPath(
-                      scan.packageName,
-                      scan.ecosystem,
-                      scan.organizationId,
-                    )}
-                  >
-                    Release history
-                  </MenuLink>
-                ) : null}
-                {scan.status === "failed" ? (
-                  <MenuItem tone="danger" onSelect={() => onDelete(scan)} disabled={deleteBusy}>
-                    Delete review
-                  </MenuItem>
-                ) : null}
-              </Menu>
             </div>
           </div>
         </li>
@@ -793,7 +790,7 @@ function scanMetaLine(scan: ScanListItem): string {
   const parts =
     scan.source == null || scan.source === "manual" ? [] : [scanSourceLabel(scan.source)];
   if (scan.completedAt) {
-    const verb = scan.status === "failed" ? "attempted" : "reviewed";
+    const verb = scan.status === "failed" ? "attempted" : "scanned";
     parts.push(`${verb} ${formatDateTime(scan.completedAt)}`);
   } else parts.push(`queued ${formatDateTime(scan.createdAt)}`);
   const registry = registryStatusBadge(scan);
@@ -832,7 +829,7 @@ function ScanDiffSummary({ scan }: { scan: ScanListItem }) {
   const changedFiles = scan.changedFileCount ?? 0;
   const releaseFindings = scan.riskSummary?.releaseFindingCount ?? 0;
   return (
-    <span class="font-mono text-[11px] text-ink-muted whitespace-nowrap">
+    <span class="text-[13px] text-ink-muted">
       {changedFiles} {pluralize("file", changedFiles)} changed
       {releaseFindings
         ? ` · ${releaseFindings} ${pluralize("finding", releaseFindings)} on changed lines`

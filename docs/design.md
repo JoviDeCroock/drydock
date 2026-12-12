@@ -172,16 +172,16 @@ It stays disciplined everywhere else:
 
 - **Status strip** (canonical headline-supporting unit, also on the dashboard): three Cards in a row, each with a mono `11px / 0.1em uppercase` label (`credentials`, `retention`, `approval`), a trailing `Badge` (`ok`, `info`, `neutral`), one sentence `13px / --fg-muted / 1.55`, and `min-height: 112px`.
 - **Dependency-PR block:** below "Open a live diff", compact `DependencyPrIntegrations` in one split Card: 24px heading, setup copy, secondary `Add to Renovate` / `Add the PR comment` links; a `--surface-2` PR excerpt naming the demo package above a two-column Change / Drydock table; `Read the diff` opens the public demo pair; a closing note says what the PR comment adds beyond Renovate's table. Stacks below `lg`; text on the ink scale. `/diff` keeps the full integration cards.
-- **Project logos:** after the hero, `Sponsored by` Aikido then `Used by` (Keyv, Cacheable, Preact, Apollo, PostCSS), each a `SectionLabel` over centered marks; locally bundled, linked, monochrome (inverted in dark).
+- **Project logos:** after the sample review, a shared row (stacked on phones) with `Sponsored by` Aikido then `Used by` (Keyv, Cacheable, Preact, Apollo, PostCSS), each a `SectionLabel` over centered marks; locally bundled, linked, monochrome (inverted in dark).
   - Preact's wordmark is from the [official site](https://preactjs.com/); orbit and nucleus are transparent cutouts.
   - Apollo's PNG is uncropped and undistorted; its approval covers monochrome and the `Used by` listing only, with no sponsorship, partnership, or testimonial attribution.
   - PostCSS approved its listing; its unmodified logo is from the [official brand repository](https://github.com/postcss/brand/blob/master/dist/postcss-logo-horizontal-black.svg), with CC BY 4.0 attribution and license in `src/assets/postcss-LICENSE.txt`.
-- **Review preview** ("What a review looks like"): a hand-authored condensed report after the logos; the first product demonstration.
+- **Review preview** ("What a review looks like"): a hand-authored condensed report after the hero; the first product demonstration.
   - Changed-file tree rows are real `<button>`s (`aria-current` on the selection) that swap the diff and its pinned finding, mirroring the workbench; nothing is invented for marketing.
   - Findings use DiffView's annotation (soft fill ~60%, saturated `border-l-2`); tree Badges carry counts; one selectable file has **no** finding.
-  - One `13px / --fg-muted` hint ("Select a file…") is the only affordance copy; no tooltips or pulsing highlights.
+  - Below `md`, a labeled file selector replaces the tree and hint. The selected file and its finding stay together on the page.
 - **Incident log** ("Why review a publish"): real named incidents (event-stream, ua-parser-js, node-ipc, chalk & debug) in `Card padding="none"` with `border-b` rows: mono `13px` name + `MonoDetail` (`year · vector`) left, one `13px / --fg-muted` sentence right (`220px / 1fr`, stacks on mobile). Ink scale only, **no severity colors**; closes with one `13px / --fg` takeaway. Never invent or embellish an incident.
-- **Closing CTA** (`Get started`): `SectionLabel`, `32px / 600 / -0.02em` heading (the only Display 2 outside the hero), one `14px / --fg-muted` sentence, `Create account` / `Read the docs` pair, `MonoDetail` trust line (`read-only tokens · you keep the final approval`). No banner, fill, or extra `border-t`. The hero trio is `Read a diff` (primary, no-account front door), `Create account` (secondary), `Sign in` (ghost): prove value before asking for signup.
+- **Closing CTA** (`Get started`): `SectionLabel`, `32px / 600 / -0.02em` heading (the only Display 2 outside the hero), one `14px / --fg-muted` sentence, `Create account` / `Read the docs` pair, `MonoDetail` trust line (`read-only tokens · you keep the final approval`). No banner, fill, or extra `border-t`. The hero offers `Diff a package` and `Create account`. The header carries `Sign in`.
 
 ### Short public content pages
 
@@ -287,14 +287,7 @@ No axis, grid, or tooltip.
 
 ### Count tiles
 
-The dashboard `OverviewStrip` tiles (`src/features/overview/tiles.ts`).
-
-| Part | Rule |
-| --- | --- |
-| Wrapper | `--surface`, `1px --border`, `8px` radius, `12px 14px` padding, `4px` vertical gap. |
-| Label | Mono `11px / 0.1em uppercase / --fg-subtle`. |
-| Value | `14px / --fg` (sentences), mono `13px / --fg` (identifiers), `18px / 500 / -0.01em` (metrics). |
-| Tone | `danger`, `warn`, `ok` tint **only the value**, never label or border. |
+The dashboard overview shows the number waiting on the reviewer and the age of the oldest review. Additional counts appear only when nonzero. Use inline tabular numerals, sentence-case labels, and muted detail text. Only the published-without-decision count uses the danger color. Counts with matching filters link to their review lists.
 
 ### Chart limits
 
@@ -341,16 +334,16 @@ Pick by what the user can do next.
 ## Components
 
 - **Badge:** 3px radius, uppercase Geist Mono 11px / 600, 0.08–0.1em tracking; severity = soft fill + saturated text. Pills (`999px`) are deprecated.
-- **Button:** 6px radius, 8–12px vertical / 14–18px horizontal padding. Primary `--accent`; secondary `--bg-elev-2` + border; ghost text-only on hover; danger `--danger` only for destructive actions (e.g. Reject publish).
+- **Button:** 6px radius. Default controls are at least 36px tall, rising to 42px below `sm`. Compact buttons use a 35px minimum on phones. Use neutral (`--ink` on the button, `--bg` for text) for the action opening a decision dialog alongside a colored recommendation. Primary `--accent`; secondary `--bg-elev-2` + border; ghost text-only on hover; danger `--danger` only for destructive actions (e.g. Reject publish).
 - **Input:** 6px radius, `--bg` background (lighter than its card, for affordance); focus = 3px `--accent-soft` halo + accent border; no inner shadow or glow.
-- **Alert:** 6px radius, 1px colored border, soft fill, 16px filled disc (see Iconography); inline strong keeps body color.
+- **Alert:** 6px radius, 1px colored border, soft fill and a 16px filled disc. Inline alerts use a colored left border to keep a supporting warning distinct from the main recommendation.
 - **SectionLabel:** mono uppercase label with a trailing rule. Callers choose `h2`, `h3`, or `p` so reports keep a navigable outline; the `aside` slot holds trailing metadata (e.g. a count). Disclosure summaries that label a section contain the heading as their single direct child. For a bare 11px label without the rule use `MonoLabel` (page-local copies drift).
 - **SectionLabel divider rule:** the trailing rule **is** the divider. Never add `border-b` or `<hr>` on that edge (on the label or the summary/header containing it), and never a `border-t` on the label (it boxes the label between hairlines). This regressed repeatedly; `design-local/no-stacked-section-rule` enforces it. Separate with spacing.
 - **Mono detail line:** one mono caption under a title (`scan_01HXY... · 2026-05-21 · 17 files`), the signature treatment. Generated metadata, plain text: no Badges and no fact the section below already states.
 - **Primary vs supplementary:** most sections (Risk signals, Manifest changes, Reviewer notes) share the flat `SectionLabel` altitude. The verdict (scan-detail Recommendation) is the one primary section: a `Card` led by an `18px / 600` severity `-text` headline. Diff workbench cards share that elevated tier. One primary answer per report, never competing cards.
 - **Review notes:** group findings by rule, severity, and source; each occurrence under a native disclosure with a file/line action into the diff; show the shared explanation once with sans titles and severity badges. Keep release-change counts apart from risk evidence and release memory beside the verdict evidence. Draw the severity bar only for two or more findings.
 - **AI assessment:** label model output **AI assessment · advisory**, keep the package-text warning visible, fold the full narrative under its own disclosure. The structured AI assessment never clears deterministic findings; say so when findings exist. Declared source binding needs one unverified repository row, preserving additional evidence. Expanded text uses the `680px` measure.
-- **Manifest dependency links (`PackageJsonDiffView`, `src/components/`):** each added or bumped dependency row ends with a right-aligned mono 11px underlined `view diff` text link (no glyph: `↗` is not allowed) opening in a new tab. Bumps between exact published versions link that pair; ranges never link (a semver bound is not proof of publication). Added dependencies use the package-only `/diff/<name>` route (latest published pair). PyPI scans suppress the links (their dependencies are not npm packages).
+- **Manifest dependency links (`PackageJsonDiffView`, `src/components/`):** each eligible added or bumped dependency row ends with a right-aligned mono 11px underlined `view latest diff` or `view diff` text link (no glyph: `↗` is not allowed) opening in a new tab. Bumps between exact published versions link that pair; ranges never link (a semver bound is not proof of publication). Added dependencies use the package-only `/diff/<name>` route (latest published pair). PyPI scans suppress the links (their dependencies are not npm packages).
 - **Component ownership:** a component owns its appearance; the caller owns placement (`class` = margin, `flex`/`grid`, width, position). Everything else is a prop, because `cn` is a plain joiner, not `tailwind-merge` (`<Card class="p-5">` once rendered at `p-6`). Enforced by `shadcn/no-restyle` ([tooling.md](./tooling.md#lint-rules)).
 - **Ownership props:** `Card` takes `padding` (`default` 24px, `compact` 20px, `tight` 16px, `roomy` 24px rising to 32px at `md`, `none`), `emphasis="strong"`, `hover` (`accent` for a card to open, `strong` for one that only needs to look reachable) and `hoverWithin` for an ancestor `group`. `Input`/`Select` take `mono` for machine values (URL, token, digest). `Muted` takes `tone="danger"` for field errors. `Menu` takes `triggerVariant="icon"` for the square overflow trigger.
 

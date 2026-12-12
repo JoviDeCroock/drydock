@@ -124,7 +124,9 @@ test("UI smoke: reviews the implicit node-gyp fixture", async ({ browser, baseUR
     await expect(page.getByText("Managed in your personal workspace", { exact: true })).toHaveCount(
       0,
     );
-    await expect(page.getByText("release risk high").first()).toBeVisible();
+    await expect(
+      page.getByText("Drydock recommendation · high release risk", { exact: true }),
+    ).toBeVisible();
     // Every finding here sits on a changed line, so it is pinned in the diff
     // and listed in the review notes; the risk index does not state it a third
     // time, and with nothing left to hold it is not rendered at all.
@@ -145,7 +147,7 @@ test("UI smoke: reviews the implicit node-gyp fixture", async ({ browser, baseUR
     // diff view in a new tab: the added dep resolves through the package-only
     // form, the major bump links its floor-to-floor version pair directly.
     const addedDepLink = page.getByRole("link", {
-      name: "Open the peace-banner package diff in a new tab",
+      name: "Open the latest peace-banner package diff in a new tab",
     });
     await expect(addedDepLink).toBeVisible();
     await expect(addedDepLink).toHaveAttribute("href", "/diff/peace-banner");
@@ -164,7 +166,7 @@ test("UI smoke: reviews the implicit node-gyp fixture", async ({ browser, baseUR
     // Record a decision without the "open npm" hand-off. The reviewer still has
     // to finish the publish on npm, so the follow-up hands them the exact CLI
     // command for this stage instead of leaving them to look it up.
-    await page.getByRole("button", { name: "Decide" }).click();
+    await page.getByRole("button", { name: "Record decision" }).click();
     const decisionDialog = page.getByRole("dialog").filter({ hasText: "Review decision" });
     await expect(decisionDialog).toBeVisible();
     // The fake registry is custom, so npmjs.com cannot complete this release.
@@ -221,7 +223,7 @@ test("UI smoke: reviews the implicit node-gyp fixture", async ({ browser, baseUR
     const checkNpm = page
       .locator("section")
       .filter({ has: page.getByRole("heading", { name: "Recent reviews", exact: true }) })
-      .getByRole("button", { name: "Check npm", exact: true });
+      .getByRole("button", { name: "Check npm for releases", exact: true });
     await expect(checkNpm).toBeEnabled({ timeout: 30_000 });
     await checkNpm.click();
     await expect(page.getByText(/Found \d+ staged releases? on npm and started/)).toBeVisible({
@@ -725,7 +727,7 @@ test("personal package confirmation enables monitoring and respects stop watchin
     const reviews = page
       .locator("section")
       .filter({ has: page.getByRole("heading", { name: "Recent reviews", exact: true }) });
-    await reviews.getByRole("button", { name: "Check npm", exact: true }).click();
+    await reviews.getByRole("button", { name: "Check npm for releases", exact: true }).click();
     const nativeRow = monitor
       .locator("li")
       .filter({ has: page.getByText("@drydock/e2e-native", { exact: true }) });
@@ -742,7 +744,7 @@ test("personal package confirmation enables monitoring and respects stop watchin
         response.url().endsWith("/api/v1/staged-publishes/scan") &&
         response.request().method() === "POST",
     );
-    await reviews.getByRole("button", { name: "Check npm", exact: true }).click();
+    await reviews.getByRole("button", { name: "Check npm for releases", exact: true }).click();
     expect((await nextDiscovery).ok()).toBe(true);
     await page.reload();
     await expect(monitor.getByLabel("Public npm package")).toBeVisible();
@@ -1148,7 +1150,7 @@ test("a publication alert is scanned, decided after release, and shows the outco
       page.getByText(/^Post-release review: @drydock\/e2e-post-release@1\.1\.0/),
     ).toBeVisible({ timeout: 30_000 });
     // The review runs in the background; the page refreshes when it is ready.
-    const decide = page.getByRole("button", { name: "Decide", exact: true });
+    const decide = page.getByRole("button", { name: "Record decision", exact: true });
     await expect(decide).toBeVisible({ timeout: 150_000 });
     await page.screenshot({
       path: path.join(artifactsDir, "post-release-review.png"),

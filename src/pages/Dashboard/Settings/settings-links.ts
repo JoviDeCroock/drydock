@@ -62,6 +62,6 @@ const SELF_HOSTING_DOC = "https://github.com/JoviDeCroock/drydock/blob/main/docs
  * naming Worker secrets.
  */
 export const OPERATOR_SETUP_DOCS = {
-  githubApp: `${SELF_HOSTING_DOC}#github-workflow-gates`,
-  slack: `${SELF_HOSTING_DOC}#slack-notifications`,
+  githubApp: `${SELF_HOSTING_DOC}#workflow-gates`,
+  slack: `${SELF_HOSTING_DOC}#slack`,
 } as const;

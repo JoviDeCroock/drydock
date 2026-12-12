@@ -1,12 +1,12 @@
 /**
- * The dashboard overview strip: four call-to-action tiles above Recent reviews.
+ * The dashboard overview strip: queue counts above Recent reviews.
  *
  * Every npm-status figure comes from the persisted registry status, and an
  * unknown status is counted only as "not settled" — it is never shown as a
  * verdict. The strip is absent for an organization with no scans, and a
  * refresh keeps the previous figures on screen so the layout never jumps.
  *
- * Each tile is a plain link to the dashboard with the matching `?filter=`;
+ * Each filterable count is a plain link to the dashboard with the matching `?filter=`;
  * the list's filter is two-way bound to that query parameter, so following
  * the link applies the filter without a second code path.
  */
@@ -14,7 +14,7 @@ import { useComputed, type ReadonlySignal } from "@preact/signals";
 import { Show } from "@preact/signals/utils";
 import { cn } from "../../components/cn";
 import { useNow } from "../../lib/use-now";
-import { LoadingLine, MonoLabel, Muted } from "../../components/Typography";
+import { LoadingLine, Muted } from "../../components/Typography";
 import type { ScanOverview } from "../../models/scan-overview";
 import { overviewTileHref, overviewTiles, type OverviewTile } from "./tiles";
 
@@ -47,18 +47,15 @@ export function OverviewStrip({
         )}
       </Show>
       <Show when={tiles}>
-        {(items) => (
-          <section aria-labelledby="dashboard-overview-heading">
-            <h2 id="dashboard-overview-heading" class="sr-only">
-              Overview
-            </h2>
-            <ul class="grid grid-cols-2 lg:grid-cols-4 gap-3 list-none m-0 p-0">
-              {items.map((tile) => (
-                <li key={tile.id} class="min-w-0">
-                  <OverviewTileLink tile={tile} />
-                </li>
-              ))}
-            </ul>
+        {([waiting, ...activity]) => (
+          <section
+            aria-label="Review overview"
+            class="flex flex-wrap items-center justify-between gap-x-4 gap-y-2"
+          >
+            <OverviewCount tile={waiting} />
+            {activity.map((tile) =>
+              tile.value !== "0" ? <OverviewCount key={tile.id} tile={tile} /> : null,
+            )}
           </section>
         )}
       </Show>
@@ -66,25 +63,35 @@ export function OverviewStrip({
   );
 }
 
-function OverviewTileLink({ tile }: { tile: OverviewTile }) {
-  return (
-    <a
-      href={overviewTileHref(tile.filter)}
-      data-overview-tile={tile.id}
-      class="flex flex-col gap-1.5 h-full bg-surface border border-border rounded-lg p-4 no-underline text-ink hover:border-accent focus-visible:border-accent transition-colors duration-150"
-    >
-      <MonoLabel>{tile.label}</MonoLabel>
+function OverviewCount({ tile }: { tile: OverviewTile }) {
+  const count = (
+    <>
       <span
         class={cn(
-          "font-mono text-[18px] font-medium leading-none tracking-[-0.01em] tabular-nums",
+          "font-semibold tabular-nums",
+          tile.id === "waiting" ? "text-[24px] leading-tight" : "text-[17px]",
           tile.tone === "danger" && "text-danger-text",
         )}
       >
         {tile.value}
       </span>
-      {tile.detail ? (
-        <span class="font-mono text-[11px] leading-[1.4] text-ink-muted">{tile.detail}</span>
-      ) : null}
+      <span class={tile.id === "waiting" ? "text-[17px] font-semibold" : "font-medium"}>
+        {tile.id === "waiting" ? "waiting on you" : tile.label}
+      </span>
+      {tile.detail ? <span class="text-ink-muted">· {tile.detail}</span> : null}
+    </>
+  );
+  const layout = "inline-flex flex-wrap items-baseline gap-x-2 py-1 text-[13px] text-ink";
+  // Registry validation has no dedicated decision filter. Linking this count
+  // to the entire undecided list would imply the two sets were identical.
+  if (tile.id === "validating") return <span class={layout}>{count}</span>;
+  return (
+    <a
+      href={overviewTileHref(tile.filter)}
+      data-overview-tile={tile.id}
+      class={cn(layout, "hover:text-accent underline-offset-4 hover:underline")}
+    >
+      {count}
     </a>
   );
 }

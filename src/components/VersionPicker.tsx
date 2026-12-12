@@ -12,7 +12,7 @@ export interface VersionOption {
 
 /**
  * One version dropdown: mono, dist-tags in brackets, and an optional
- * `(default)` marker. Both the scan detail's single "compare against" picker
+ * `(default)` marker for returning from a different comparison. Both the scan detail's single "compare against" picker
  * and the public diff's from/to pair are built on it.
  */
 function VersionSelect({
@@ -71,7 +71,7 @@ function VersionSelect({
         >
           {option.label ?? option.version}
           {option.distTags.length ? ` [${option.distTags.join(", ")}]` : ""}
-          {option.version === defaultVersion ? " (default)" : ""}
+          {option.version === defaultVersion && option.version !== selected ? " (default)" : ""}
         </option>
       ))}
     </Select>
@@ -101,14 +101,14 @@ export function VersionPicker({
   const selectId = useId();
 
   return (
-    <div class="flex flex-wrap items-center gap-3">
+    <div class="flex flex-wrap items-center gap-x-3 gap-y-1">
       <label
         for={selectId}
         class="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-subtle"
       >
         Compare against
       </label>
-      <div class="w-full sm:w-auto sm:min-w-[200px]">
+      <div class="order-last sm:order-none w-full sm:w-auto sm:min-w-[200px]">
         <VersionSelect
           id={selectId}
           options={options}

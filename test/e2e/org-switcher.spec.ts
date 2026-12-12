@@ -50,6 +50,28 @@ test("OrgSwitcher trigger updates after organizations load", async ({ page }) =>
       body: JSON.stringify({
         scans: [
           {
+            id: "scan-high-menu",
+            stageId: "stage-high-menu",
+            source: "manual",
+            organizationId: "org-acme",
+            packageName: "@acme/high-release",
+            stagedVersion: "1.1.0",
+            previousVersion: "1.0.0",
+            risk: "critical",
+            riskSummary: {
+              releaseRisk: "low",
+              artifactRisk: "critical",
+              contextRisk: "critical",
+              releaseFindingCount: 0,
+              contextFindingCount: 1,
+              unknownFindingCount: 0,
+            },
+            status: "complete",
+            decision: null,
+            createdAt: "2026-06-15T12:00:00.000Z",
+            completedAt: "2026-06-15T12:01:00.000Z",
+          },
+          {
             id: "scan-failed-menu",
             stageId: "stage-failed-menu",
             source: "npm",
@@ -145,6 +167,39 @@ test("OrgSwitcher trigger updates after organizations load", async ({ page }) =>
   expect(box!.y + box!.height).toBeLessThanOrEqual(viewport!.height - 8);
 
   await page.keyboard.press("Escape");
+  const account = page.getByRole("button", { name: /Account menu/ });
+  await account.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Account settings" })).toBeFocused();
+  await page.keyboard.press("ArrowDown");
+  await expect(page.getByRole("menuitem", { name: "Sign out" })).toBeFocused();
+  await page.keyboard.press("Escape");
+
+  await page.setViewportSize({ width: 320, height: 680 });
+  await account.click();
+  await expect(page.getByRole("menuitem", { name: "Feedback" })).toHaveAttribute(
+    "href",
+    /^mailto:/,
+  );
+  await page.keyboard.press("Escape");
+  const highActions = page.getByRole("button", { name: "More actions for @acme/high-release" });
+  await highActions.click();
+  await expect(page.getByRole("menuitem", { name: "Release history" })).toHaveAttribute(
+    "href",
+    "/dashboard/packages/@acme/high-release?org=org-acme",
+  );
+  await page.getByRole("menuitem", { name: "Record decision" }).click();
+  const quick = page.getByRole("dialog", { name: "Review decision" });
+  await expect(quick.getByText("low release risk")).toBeVisible();
+  await expect(quick.getByText("critical artifact risk")).toBeVisible();
+  const approve = quick.getByRole("button", { name: "Record approval" });
+  const reject = quick.getByRole("button", { name: "Record rejection" });
+  await expect(approve).toBeInViewport();
+  await expect(reject).toBeInViewport();
+  expect(await approve.evaluate((el) => getComputedStyle(el).backgroundColor)).toBe(
+    await reject.evaluate((el) => getComputedStyle(el).backgroundColor),
+  );
+  await page.keyboard.press("Escape");
+  await expect(quick).not.toBeVisible();
   await page.setViewportSize({ width: 480, height: 360 });
 
   const actions = page.getByRole("button", { name: "More actions for @acme/failed-release" });

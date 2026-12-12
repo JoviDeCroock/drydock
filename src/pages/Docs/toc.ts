@@ -35,6 +35,7 @@ export const TOC: Array<{
       { id: "staged-setup", label: "Connect npm" },
       { id: "staged-lifecycle", label: "Run a review" },
       { id: "staged-enforcement", label: "Narrow CI to staging" },
+      { id: "gated-staging", label: "Gate the staging job" },
     ],
   },
   {

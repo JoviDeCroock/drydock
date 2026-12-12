@@ -42,7 +42,10 @@ export function AppHeaderActions({
   };
   return (
     <>
-      <nav aria-label="Workspace" class="flex items-center gap-1">
+      <nav
+        aria-label="Workspace"
+        class="flex flex-wrap items-center gap-1 max-sm:order-last max-sm:w-full max-sm:justify-between max-sm:border-b max-sm:border-border"
+      >
         <SectionLink href="/dashboard" current={current === "reviews"}>
           Reviews
         </SectionLink>
@@ -57,17 +60,19 @@ export function AppHeaderActions({
         </SectionLink>
       </nav>
       <HeaderFeedback hideOnPhone />
-      {organizations && onActivate && onCreate ? (
-        <OrgSwitcher
-          organizations={organizations.organizations.value}
-          activeOrganizationId={organizations.activeOrganizationId.value}
-          busy={organizations.busy.value}
-          error={organizations.error.value}
-          onActivate={onActivate}
-          onCreate={onCreate}
-        />
-      ) : null}
-      <UserMenu email={user?.email} name={user?.name} onSignOut={onSignOut} />
+      <div class="flex min-w-0 items-center gap-2">
+        {organizations && onActivate && onCreate ? (
+          <OrgSwitcher
+            organizations={organizations.organizations.value}
+            activeOrganizationId={organizations.activeOrganizationId.value}
+            busy={organizations.busy.value}
+            error={organizations.error.value}
+            onActivate={onActivate}
+            onCreate={onCreate}
+          />
+        ) : null}
+        <UserMenu email={user?.email} name={user?.name} onSignOut={onSignOut} />
+      </div>
     </>
   );
 }

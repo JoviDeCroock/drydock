@@ -112,7 +112,7 @@ test("agent tour: local Drydock release review walkthrough", async ({
     await download.saveAs(exportedReportPath);
     tour.note(`Exported canonical report JSON to ${relative(exportedReportPath)}.`);
 
-    await page.getByRole("button", { name: "Decide" }).click();
+    await page.getByRole("button", { name: "Record decision" }).click();
     await expect(page.getByRole("heading", { name: "Review decision" })).toBeVisible();
     await page.getByLabel("Reason (optional)").fill("Agent tour: high-risk implicit node-gyp.");
     await tour.capture(page, "decision-dialog", "Maintainer decision dialog before blocking.");
@@ -134,7 +134,7 @@ test("agent tour: local Drydock release review walkthrough", async ({
     await page.goto("/dashboard?filter=all");
     await expect(
       page.getByRole("button", {
-        name: "Check npm",
+        name: "Check npm for releases",
         description: "Find staged npm publishes and start reviews",
       }),
     ).toBeEnabled({
@@ -142,7 +142,7 @@ test("agent tour: local Drydock release review walkthrough", async ({
     });
     await page
       .getByRole("button", {
-        name: "Check npm",
+        name: "Check npm for releases",
         description: "Find staged npm publishes and start reviews",
       })
       .click();
@@ -181,7 +181,7 @@ async function connectNpmThroughSettings(page: Page) {
   // A fresh account has only its personal workspace, so the choice is one button.
   await page.getByRole("button", { name: "Continue in personal workspace" }).click();
   await page.getByLabel("Connection name").fill("Fake npm staging registry");
-  await page.getByLabel("Registry").fill(registryUrl);
+  await page.getByLabel("Registry", { exact: true }).fill(registryUrl);
   await page.getByLabel("npm token").fill("npm_agent_tour_token_0123456789");
   await page.getByRole("button", { name: "Save", exact: true }).click();
   await expect(page.getByText("valid", { exact: true })).toBeVisible({ timeout: 30_000 });

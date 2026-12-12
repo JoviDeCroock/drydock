@@ -13,6 +13,8 @@ import type { PersistedScanDetail } from "../../../models/scan";
 import { RELEASE_PROCESS_FINDING_FILE } from "../../../../server/lib/release-fingerprint";
 import { parseStagedArtifactIntegrity } from "../../../../server/lib/ecosystems/artifact-integrity";
 import { DETERMINISTIC_RULE_IDS } from "../../../../server/lib/review/rules/rule-ids";
+import { Button } from "../../../components/Button";
+import { Card } from "../../../components/Card";
 import { Badge, severityTone } from "../../../components/Badge";
 import { SeverityBar } from "../../../components/SeverityBar";
 import { MonoDetail, SectionLabel } from "../../../components/Typography";
@@ -197,45 +199,44 @@ function packageIdentity(name: unknown, version: unknown): string | null {
   return typeof version === "string" && version ? `${name}@${version}` : name;
 }
 
-/**
- * The verdict line the page opens on, above the diff: Drydock's reading on the
- * left, the maintainer's decision on the right.
- *
- * The headline is the recommendation; the risk grade and any assistant note
- * qualify it in one plain caption. Only "manual review" keeps a Badge, because
- * it is the one qualifier that asks the reader to do something. The comparison
- * picker is the diff's control, so it sits on the workbench, not here. The
- * evidence behind the verdict moves below the workbench into the review notes,
- * because a reviewer reads the diff first and the reasoning second.
- */
+// Keep the full explanation in Review notes below the diff.
 export function ReleaseVerdictStrip({
   verdict,
   ai,
   decision,
+  readiness,
+  onInspectFinding,
+  canInspectFinding,
   onShowVerification,
 }: {
   verdict: ReleaseVerdict;
   ai: DisplayedAiResult | null;
   decision?: ComponentChildren;
+  readiness?: ComponentChildren;
+  onInspectFinding: (finding: ReviewFinding) => void;
+  canInspectFinding: (finding: ReviewFinding) => boolean;
   /** Moves the reader to the section holding the authoritative digests. */
   onShowVerification?: () => void;
 }) {
   const { recommendation, artifactRisk, releaseRisk, validity } = verdict;
   const assistant = ai?.model != null ? ai : null;
+  const firstFinding = verdict.findingGroups.find((group) => !group.heldBy)?.findings[0];
   return (
-    <section class="flex flex-wrap items-start justify-between gap-x-6 gap-y-3">
+    <Card padding="tight" emphasis="strong" class="flex flex-wrap items-start gap-x-4 gap-y-2">
       {/* The caveats share the verdict's column so no control sits between a
           label and the line that qualifies it, on any width. */}
-      <div class="flex flex-col gap-1.5 min-w-0">
-        <div class="flex flex-wrap items-baseline gap-x-3 gap-y-1 min-w-0">
+      <div class="flex flex-auto basis-[400px] flex-col gap-2 min-w-0">
+        <div class="flex flex-wrap items-center gap-x-3 gap-y-1 min-w-0">
+          <span class="text-[13px] text-ink-muted">
+            Drydock recommendation · {releaseRisk} release risk
+          </span>
           <h2
-            class={`m-0 text-lg font-semibold tracking-[-0.01em] ${verdictTextClass(recommendation.tone)}`}
+            class={`m-0 text-[18px] font-semibold tracking-[-0.01em] ${verdictTextClass(recommendation.tone)}`}
           >
             {capitalize(recommendation.label)}
           </h2>
           <MonoDetail
             parts={[
-              `release risk ${releaseRisk}`,
               artifactRisk !== releaseRisk ? `artifact risk ${artifactRisk}` : null,
               // The model reports the assessment and the manual-review flag
               // independently, so a suspicious assessment without the flag must
@@ -281,9 +282,34 @@ export function ReleaseVerdictStrip({
             ) : null}
           </div>
         ))}
+        {decision || firstFinding ? (
+          <div class="flex flex-wrap items-center gap-x-1 gap-y-1">
+            {decision}
+            {firstFinding ? (
+              <Button
+                size="sm"
+                variant="ghost"
+                class="min-w-0 [overflow-wrap:anywhere]"
+                onClick={() => onInspectFinding(firstFinding)}
+              >
+                {canSelectFinding(firstFinding) && canInspectFinding(firstFinding) ? (
+                  <>
+                    Inspect{" "}
+                    <code class="min-w-0 font-mono text-[13px]">
+                      {firstFinding.file}
+                      {firstFinding.line ? `:${firstFinding.line}` : ""}
+                    </code>
+                  </>
+                ) : (
+                  `Inspect ${firstFinding.severity}-severity finding`
+                )}
+              </Button>
+            ) : null}
+          </div>
+        ) : null}
       </div>
-      {decision}
-    </section>
+      {readiness}
+    </Card>
   );
 }
 
@@ -313,9 +339,6 @@ export function ReleaseVerdictEvidence({
   return (
     <section class="flex flex-col gap-4">
       <SectionLabel as="h3">Why this verdict</SectionLabel>
-      {/* The inspect action is a text link like "View manifest changes": the
-          page's one filled button is Decide, and a second one here competed
-          with it for the same glance. */}
       <div class="flex flex-wrap items-baseline gap-x-6 gap-y-2">
         {recommendation.copy ? (
           <p class="m-0 max-w-[680px] text-[14px] leading-[1.55] text-ink">{recommendation.copy}</p>

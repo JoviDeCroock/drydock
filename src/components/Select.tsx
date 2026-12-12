@@ -6,8 +6,8 @@ import type { DistributiveOmit } from "./element-props";
 type SelectSize = "sm" | "md";
 
 const sizeStyles: Record<SelectSize, string> = {
-  sm: "text-[12px] leading-none pl-2.5 pr-8 py-1.5",
-  md: "text-[13px] pl-3 pr-9 py-2",
+  sm: "min-h-8 max-sm:min-h-10 text-[12px] leading-none pl-2.5 pr-8 py-1.5",
+  md: "max-sm:min-h-[42px] text-[13px] pl-3 pr-9 py-2",
 };
 
 const arrowStyles: Record<SelectSize, string> = {

@@ -576,6 +576,11 @@ test("an organization outside the rollout flag sees no dependency review", async
   await expect(page.getByRole("link", { name: "Settings" })).toBeVisible();
   await expect(page.getByRole("link", { name: /^Dependencies(?: Beta)?$/ })).toHaveCount(0);
   await expect(page.locator("#dependency-review")).toHaveCount(0);
+  await page.goto("/dashboard/dependency-reviews");
+  await expect(
+    page.getByText("Dependency review is unavailable for this organization."),
+  ).toBeVisible();
+  await expect(page.getByRole("link", { name: "Review settings" })).toHaveCount(0);
   expect(requested.filter((path) => path.startsWith("/api/v1/dependency-reviews"))).toEqual([]);
   expect(errors).toEqual([]);
 });

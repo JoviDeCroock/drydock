@@ -64,7 +64,7 @@ export function IncidentDiffCards() {
             <h3 class="text-base font-medium tracking-[-0.005em] m-0 break-all">
               {incident.packageName}
             </h3>
-            <span class="font-mono text-[11px] text-ink-subtle">
+            <span class="font-mono text-[12px] text-ink-muted">
               {incident.fromVersion} → {incident.toVersion}
             </span>
             <p class="text-[13px] text-ink-muted leading-[1.55] m-0">{incident.note}</p>
@@ -78,7 +78,7 @@ export function IncidentDiffCards() {
             {incident.caseStudyPath ? (
               <a
                 href={incident.caseStudyPath}
-                class="relative z-10 text-ink-subtle underline hover:text-ink"
+                class="relative z-10 text-ink-muted underline hover:text-ink"
               >
                 Read the write-up
               </a>

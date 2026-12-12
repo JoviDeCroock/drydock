@@ -1,3 +1,4 @@
+import { useArticleHash } from "../../features/public-content/hash-navigation";
 import { LinkButton } from "../../components/Button";
 import { CodeBlock } from "../../components/CodeBlock";
 import { PageShell } from "../../components/PageShell";
@@ -46,6 +47,7 @@ const mcpConfig = `{
 
 export default function AgentsPage() {
   const authed = useAuthedSession();
+  useArticleHash();
   return (
     <PageShell class="gap-12" headerActions={<MarketingHeaderActions authed={authed} />}>
       <PageSeo metadata={agentsPageSeo} />
@@ -185,11 +187,13 @@ export default function AgentsPage() {
         </h2>
         <p class="m-0 text-[14px] text-ink-muted leading-[1.65] max-w-[680px]">
           Clients that speak MCP can connect to{" "}
-          <code class="font-mono">https://drydock.org/api/public/v1/mcp</code> over Streamable HTTP,
-          with no account, key, or OAuth. Two read-only tools return the same evidence as the
-          requests above: <code class="font-mono">compare_package_versions</code> compares the pair
-          and <code class="font-mono">get_changed_file</code> reads one exact path. Configuration
-          syntax varies by client:
+          <code class="font-mono [overflow-wrap:anywhere]">
+            https://drydock.org/api/public/v1/mcp
+          </code>{" "}
+          over Streamable HTTP, with no account, key, or OAuth. Two read-only tools return the same
+          evidence as the requests above: <code class="font-mono">compare_package_versions</code>{" "}
+          compares the pair and <code class="font-mono">get_changed_file</code> reads one exact
+          path. Configuration syntax varies by client:
         </p>
         <CodeBlock title="MCP server configuration" lang="json">
           {mcpConfig}

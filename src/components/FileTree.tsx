@@ -117,7 +117,7 @@ function TreeNode({
         onClick={() => onSelect(node.path)}
         aria-current={isSelected ? "true" : undefined}
         class={cn(
-          "w-full flex items-center gap-2 py-1 pr-2 pl-2 rounded text-left transition-colors",
+          "w-full flex items-center gap-2 max-lg:min-h-11 py-1 pr-2 pl-2 rounded text-left transition-colors",
           "text-[13px] font-mono",
           isSelected ? "bg-surface-2 text-ink" : "text-ink-muted hover:bg-surface-2 hover:text-ink",
         )}
@@ -161,7 +161,7 @@ function FolderTreeNode({
       <details open={initiallyOpen} class="group">
         <summary
           class={cn(
-            "list-none cursor-pointer flex items-center gap-2 py-1 pr-2 pl-2 rounded hover:bg-surface-2",
+            "list-none cursor-pointer flex items-center gap-2 max-lg:min-h-11 py-1 pr-2 pl-2 rounded hover:bg-surface-2",
             "text-[13px] font-mono",
           )}
         >

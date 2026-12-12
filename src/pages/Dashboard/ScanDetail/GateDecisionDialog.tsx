@@ -78,7 +78,7 @@ function packageLabel(pkg: GatePackageScan): string {
  * of them are approved — so this panel makes the sibling packages and their
  * per-package decision state visible from any one package's review page, with a
  * link to open each sibling's own review. The current package's row shows its
- * state only: the verdict strip's Decide button is the one way to decide it.
+ * state only: the verdict strip's Record decision button is the one way to decide it.
  * The all-packages rule is stated by the gate card and the decision dialog.
  *
  * Renders nothing for a single-package gate, where the roster would just echo
@@ -295,7 +295,7 @@ export function GateDecisionDialog({
    * the filled action, so a blocked verdict never opens on a filled approve.
    */
   verdict?: SignalOrValue<{
-    recommendation: Pick<ReleaseRecommendationCopy, "label" | "tone">;
+    recommendation: Pick<ReleaseRecommendationCopy, "label" | "tone" | "caveat">;
   } | null>;
   /** This package's recorded decision, if it has already been decided. */
   packageDecision: GatePackageDecision | null;
@@ -399,6 +399,12 @@ export function GateDecisionDialog({
             {recommendation ? (
               <span class={verdictTextClass(recommendation.tone)}>
                 Drydock: {recommendation.label}
+                {recommendation.caveat ? (
+                  <span class={verdictTextClass(recommendation.caveat.tone)}>
+                    {" "}
+                    · {recommendation.caveat.text}
+                  </span>
+                ) : null}
               </span>
             ) : null}
           </p>

@@ -5,6 +5,7 @@ import { normalizeIntentEnvelope } from "../../../../../server/lib/intent-envelo
 import { normalizeReleaseChecks } from "../../../../../server/lib/release-checks";
 import type { DiffEntry } from "../../../../../server/lib/review";
 import { npmStagedPackagesUrlFor } from "../../../../lib/npm-staged-url";
+import { scanPackageHref } from "../../../../lib/package-releases-path";
 import { getDashboardReturnUrl, useQuerySignal } from "../../../../lib/query-state";
 import { scanDetailPath } from "../../../../lib/scan-detail-path";
 import { sessionModel } from "../../../../models/auth";
@@ -297,8 +298,9 @@ export function useScanDetailView(model: ScanDetailModelInstance) {
   };
 
   const handleDelete = async () => {
+    const returnUrl = getDashboardReturnUrl(scanPackageHref(model.detail.peek()?.scan));
     const deleted = await model.deleteFailed();
-    if (deleted) location.route(getDashboardReturnUrl(), true);
+    if (deleted) location.route(returnUrl, true);
     return deleted;
   };
 

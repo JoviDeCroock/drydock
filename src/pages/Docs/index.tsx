@@ -26,7 +26,7 @@ import {
   TocList,
   WorkflowExample,
 } from "./primitives";
-import { scrollToDocsHash } from "./hash-navigation";
+import { useArticleHash } from "../../features/public-content/hash-navigation";
 import { TOC_IDS } from "./toc";
 import { DEPENDENCY_PR_WORKFLOW } from "./dependency-pr-workflow";
 
@@ -38,26 +38,7 @@ export default function DocsPage() {
   const authed = useAuthedSession();
   const activeId = useSignal(TOC_IDS[0]);
 
-  useEffect(() => {
-    let frame: number | undefined;
-    const scrollToCurrentHash = () => {
-      if (frame !== undefined) window.cancelAnimationFrame(frame);
-      frame = window.requestAnimationFrame(() => {
-        frame = undefined;
-        scrollToDocsHash(window.location.hash, document);
-      });
-    };
-
-    // Cross-page links are intercepted by preact-iso. Once the lazy docs route
-    // mounts, the router scrolls it to the top, so restore the intended anchor
-    // after that route transition has committed.
-    scrollToCurrentHash();
-    window.addEventListener("hashchange", scrollToCurrentHash);
-    return () => {
-      window.removeEventListener("hashchange", scrollToCurrentHash);
-      if (frame !== undefined) window.cancelAnimationFrame(frame);
-    };
-  }, []);
+  useArticleHash();
 
   useEffect(() => {
     const visible = new Set<string>();
@@ -440,8 +421,8 @@ export default function DocsPage() {
                   </>,
                   <>
                     Drydock now discovers packages in npm stage publish automatically. Use{" "}
-                    <InlineCode>Check npm</InlineCode> on the dashboard when you want an immediate
-                    refresh.
+                    <InlineCode>Check npm for releases</InlineCode> on the dashboard when you want
+                    an immediate refresh.
                   </>,
                 ]}
               />
@@ -461,7 +442,7 @@ export default function DocsPage() {
                   </>,
                   <>
                     Drydock discovers the stage and queues a scan. You can also trigger discovery
-                    with <InlineCode>Check npm</InlineCode>.
+                    with <InlineCode>Check npm for releases</InlineCode>.
                   </>,
                   <>
                     Open the report. Start with the recommendation, then inspect release-delta
@@ -769,7 +750,7 @@ export default function DocsPage() {
       - run: cd dist && sha256sum --check --strict SHA256SUMS
       - run: npm stage publish dist/*.tgz`}
               </WorkflowExample>
-              <WorkflowExample title="VS Code extension">
+              <WorkflowExample id="vscode-workflow" title="VS Code extension">
                 {`jobs:
   package:
     runs-on: ubuntu-latest

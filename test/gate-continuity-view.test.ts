@@ -1,3 +1,5 @@
+import { h, type VNode } from "preact";
+import prerender from "preact-iso/prerender";
 import { describe, expect, test } from "vitest";
 import {
   evaluateGateContinuity,
@@ -5,7 +7,10 @@ import {
   type GateContinuity,
 } from "../server/lib/scan/gate-continuity-record";
 import type { GateReviewHistory } from "../server/db/scan-gate-continuity";
-import { gateContinuityPresentation } from "../src/pages/Dashboard/ScanDetail/ReportSections";
+import {
+  gateContinuityPresentation,
+  PersistedReportSections,
+} from "../src/pages/Dashboard/ScanDetail/ReportSections";
 
 const GATED = "a".repeat(64);
 const OTHER = "b".repeat(64);
@@ -55,6 +60,14 @@ function evaluated(...args: Parameters<typeof evaluateGateContinuity>): GateCont
 }
 
 describe("gateContinuityPresentation", () => {
+  test("the gate review link retains the stage review's organization", async () => {
+    const summary = { gateContinuity: evaluated(history([approvedReview]), GATED, true) };
+    const { html } = await prerender(
+      h(PersistedReportSections, { summary, organizationId: "team" }) as VNode,
+    );
+    expect(html).toContain('href="/dashboard/scans/scan_gate?org=team"');
+  });
+
   test("never reads a stage with no completed gate review quieter than an ungated one", () => {
     const ungated = gateContinuityPresentation(evaluated(history([]), GATED, true), true);
     const incomplete = gateContinuityPresentation(

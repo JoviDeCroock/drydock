@@ -55,7 +55,12 @@ export function PublisherSetup() {
           <CodeBlock title={title} lang="markdown">
             {prompt}
           </CodeBlock>
-          <a href={`/agents/${id}.md`} class="text-[13px] self-start">
+          <a
+            href={`/agents/${id}.md`}
+            target="_blank"
+            rel="noopener noreferrer"
+            class="text-[13px] self-start"
+          >
             Read the plain-text prompt →
           </a>
         </div>

@@ -44,6 +44,49 @@ test("benchmark report downloads bypass client routing and retain the measured e
   await page.screenshot({ path: testInfo.outputPath("benchmark-citation.png") });
 });
 
+test("guide links reveal the requested workflow and agent prompt after navigation", async ({
+  page,
+}) => {
+  await page.goto("/vscode-extension-security");
+  await page.getByRole("link", { name: "Read the VS Code example" }).click();
+  await expect(page.locator("#vscode-workflow[open] > summary")).toBeInViewport();
+  await page.locator('a[href="/agents#new-project"]').click();
+  await expect(page.locator("#new-project h3")).toBeInViewport();
+  await page.setViewportSize({ width: 320, height: 740 });
+  const project = page.locator("#new-project details");
+  await project.locator("summary").click();
+  await expect(project).toHaveAttribute("open", "");
+  const body = project.locator(":scope > pre");
+  await expect(body).toBeVisible();
+  expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
+  // Desktop scrollbars can reduce the usable width of the 320px viewport.
+  const layout = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth);
+  const prompt = page.locator('#new-project a[href="/agents/new-project.md"]');
+  const [tab] = await Promise.all([page.waitForEvent("popup"), prompt.click()]);
+  try {
+    await expect(tab.locator("body")).toContainText(
+      (await readFile("public/agents/new-project.md", "utf8")).trim().slice(0, 60),
+    );
+  } finally {
+    await tab.close();
+  }
+});
+
+test("the sample file picker changes the visible diff on narrow screens", async ({ page }) => {
+  await page.goto("/");
+  const sample = page.getByRole("region", { name: "Sample review" });
+  if (await page.evaluate(() => matchMedia("(width < 48rem)").matches)) {
+    await sample.getByRole("combobox", { name: "File" }).selectOption("lib/index.js");
+  } else {
+    await sample.getByRole("button", { name: /index\.js/ }).click();
+  }
+  await expect(sample.getByText("No findings for this file.")).toBeVisible();
+});
+
 const scanId = "gate-smoke-scan-000001";
 const gateId = "gate-smoke-000001";
 const now = "2026-06-15T12:00:00.000Z";
@@ -165,7 +208,7 @@ test("homepage copy and metadata stay consistent across hydration and client nav
     ]) {
       await expect(page.locator(selector)).toHaveAttribute(
         "content",
-        "Compare the files, scripts and dependencies in two releases. Inspect your own package before publishing or check a dependency before upgrading.",
+        "Spot new install scripts and dependencies before you publish or upgrade.",
       );
     }
     expect(
@@ -175,6 +218,34 @@ test("homepage copy and metadata stay consistent across hydration and client nav
   expect(documentRequests).toHaveLength(1);
   expect(errors).toEqual([]);
 });
+
+test("a blank package keeps focus in the diff form and explains how to continue", async ({
+  page,
+}) => {
+  await page.goto("/diff");
+  const input = page.getByRole("textbox", { name: "Package", exact: true });
+  for (const value of ["", "   "]) {
+    await input.fill(value);
+    await page.getByRole("button", { name: "Diff latest versions" }).click();
+    await expect(input).toBeFocused();
+    await expect(input).toHaveAttribute("aria-invalid", "true");
+    await expect(input).toHaveAccessibleDescription(/Enter a package name/);
+  }
+  await input.fill("react");
+  await expect(page.getByRole("alert")).toHaveCount(0);
+});
+
+async function openFileTree(page: Page) {
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    const browse = page.getByRole("button", { name: "Browse files" });
+    await expect(browse).toHaveAttribute("aria-expanded", "false");
+    await browse.click();
+    await expect(page.getByRole("button", { name: "Hide files" })).toHaveAttribute(
+      "aria-expanded",
+      "true",
+    );
+  }
+}
 
 test("renders and decides a workflow-gate review", async ({ page }) => {
   await installWorkflowGateMocks(page);
@@ -197,6 +268,7 @@ test("renders and decides a workflow-gate review", async ({ page }) => {
   // Both findings sit on changed files, so the diff states them and the review
   // notes list them; the risk index does not repeat them as cards.
   await expect(page.locator("#risk-signals")).toHaveCount(0);
+  await openFileTree(page);
   await page
     .getByRole("complementary")
     .getByRole("button", { name: /qrb\.it\.darwin-arm64\.node/ })
@@ -221,7 +293,7 @@ test("renders and decides a workflow-gate review", async ({ page }) => {
   }));
   expect(cardWidth.scrollWidth).toBeLessThanOrEqual(cardWidth.clientWidth);
 
-  await page.getByRole("button", { name: "Decide", exact: true }).click();
+  await page.getByRole("button", { name: "Record decision", exact: true }).click();
   await expect(page.getByRole("dialog", { name: "Package decision" })).toBeVisible();
   await expect(page.getByRole("button", { name: "Approve package" })).toBeVisible();
   await page.getByRole("button", { name: "Reject & block job" }).click();
@@ -309,6 +381,8 @@ test("a release waiting on a staged dependency says which one, beside the decisi
   const notice = page.getByRole("alert").filter({ hasText: "cannot be installed from npm yet" });
   await expect(notice).toBeVisible({ timeout: 30_000 });
   await expect(notice.getByText("2 dependencies cannot be installed from npm yet.")).toBeVisible();
+  await expect(notice.getByText("Dependency details")).toBeVisible();
+  await notice.getByText("Dependency details").click();
   await expect(
     notice.getByText(
       "@drydock/core@2.0.0 is staged in this organization and not published yet. Approve it first.",
@@ -320,7 +394,7 @@ test("a release waiting on a staged dependency says which one, beside the decisi
   );
   await expect(notice.getByText("peer", { exact: true })).toBeVisible();
   await expect(notice.getByText("Could not check 1 dependency against npm.")).toBeVisible();
-  await expect(page.getByRole("button", { name: "Decide", exact: true })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Record decision", exact: true })).toBeVisible();
 });
 
 test("review notes group evidence and keep AI advice subordinate to findings", async ({
@@ -354,12 +428,15 @@ test("review notes group evidence and keep AI advice subordinate to findings", a
   await expect(notes.getByText("manifest-repository", { exact: true })).toHaveCount(0);
   await expect(notes.getByRole("heading", { name: "Release changes", exact: true })).toBeVisible();
   await notes.screenshot({ path: testInfo.outputPath("review-notes.png") });
+  await page.getByRole("button", { name: /^Inspect site\/dist\/changelog.*:42$/ }).click();
+  await expect(page.locator('[data-finding-id="review-notes-0"]').first()).toBeFocused();
   await notes.locator("summary").filter({ hasText: "Remote shell" }).click();
   const locations = notes.getByRole("button", { name: /^site\/dist\/changelog.*:42$/ });
   await expect(locations).toHaveCount(3);
   await notes.locator("summary", { hasText: "Read full AI assessment" }).click();
   await expect(notes.getByText(reviewNotesNarrative, { exact: true })).toBeVisible();
   await notes.locator("summary", { hasText: "Read full AI assessment" }).click();
+  await openFileTree(page);
   await page.getByPlaceholder("Filter files").fill("no-matching-file");
   await locations.nth(1).click();
   await expect(page.getByPlaceholder("Filter files")).toHaveValue("");
@@ -400,6 +477,7 @@ test("the release tree waits for a picked version instead of showing the baselin
   });
 
   await page.goto(`/dashboard/scans/${scanId}`);
+  await openFileTree(page);
   const tree = page.locator("#release-workbench aside");
   await expect(tree.getByText("__init__.py")).toBeVisible({ timeout: 30_000 });
 
@@ -428,6 +506,7 @@ test("the reader can return to the baseline while a picked version still loads",
   });
 
   await page.goto(`/dashboard/scans/${scanId}`);
+  await openFileTree(page);
   const tree = page.locator("#release-workbench aside");
   await expect(tree.getByText("__init__.py")).toBeVisible({ timeout: 30_000 });
 
@@ -460,6 +539,7 @@ test("a picked version that cannot be compared says why, once, beside the picker
   });
 
   await page.goto(`/dashboard/scans/${scanId}`);
+  await openFileTree(page);
   const tree = page.locator("#release-workbench aside");
   await expect(tree.getByText("__init__.py")).toBeVisible({ timeout: 30_000 });
 
@@ -490,6 +570,7 @@ test("a failed comparison can be retried beside the picker", async ({ page }) =>
   });
 
   await page.goto(`/dashboard/scans/${scanId}`);
+  await openFileTree(page);
   const tree = page.locator("#release-workbench aside");
   await expect(tree.getByText("__init__.py")).toBeVisible({ timeout: 30_000 });
 
@@ -520,6 +601,7 @@ test("a failed baseline comparison is reported the same way, beside the picker",
 
   await retried;
   await expect(failure).toHaveCount(0);
+  await openFileTree(page);
   await expect(page.locator("#release-workbench aside").getByText("__init__.py")).toBeVisible();
 });
 
@@ -553,7 +635,12 @@ test("a shared public report opens on the diff", async ({ page }) => {
 
   // A binary body was never captured, so the panel says so instead of spinning
   // on a request that would only 404, and keeps the file's own evidence.
+  await openFileTree(page);
   await page.getByText("qrb.it.darwin-arm64.node").first().click();
+  if (await page.evaluate(() => matchMedia("(width < 64rem)").matches)) {
+    await expect(page.getByRole("button", { name: "Browse files" })).toBeFocused();
+    await expect(page.getByPlaceholder("Filter files")).toBeHidden();
+  }
   await expect(page.getByText("Binary file. No text diff available.")).toBeVisible();
   await expect(page.getByText(`sha256 (staged (1.2.0)): ${"c".repeat(64)}`)).toBeVisible();
   expect(fileRequests).toEqual(["src/gate_demo/__init__.py"]);

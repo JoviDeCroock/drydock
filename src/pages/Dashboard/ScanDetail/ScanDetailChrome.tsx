@@ -3,8 +3,7 @@ import type { ReadonlySignal } from "@preact/signals";
 import { Show } from "@preact/signals/utils";
 import type { ScanErrorCode } from "../../../../server/lib/scan/errors";
 import { dashboardReturnLabel, getDashboardReturnUrl } from "../../../lib/query-state";
-import { packageReleasesPath } from "../../../lib/package-releases-path";
-import { scanEcosystem } from "../../../../server/lib/public-feed";
+import { scanPackageHref } from "../../../lib/package-releases-path";
 import { formatDateTime } from "../../../lib/format";
 import { reportExportFilename } from "../../../../server/lib/scan/report-export";
 import type { PersistedScanDetail, PublicShareInfo } from "../../../models/scan";
@@ -62,60 +61,59 @@ export function ScanDetailHeader({
     registryPhrase && detail?.scan.registryVersionStatusAt
       ? formatDateTime(detail.scan.registryVersionStatusAt)
       : null;
-  const dashboardHref = getDashboardReturnUrl();
-  const packageHref = detail?.scan.packageName
-    ? packageReleasesPath(
-        detail.scan.packageName,
-        scanEcosystem(detail.scan.source ?? "manual", detail.scan.summaryJson),
-        detail.scan.organizationId,
-      )
-    : null;
+  const packageHref = scanPackageHref(detail?.scan);
+  const dashboardHref = getDashboardReturnUrl(packageHref);
   return (
-    <header class="flex flex-wrap items-start justify-between gap-4">
-      <div class="flex flex-col gap-2 min-w-0">
-        <a href={dashboardHref} class="text-[13px] text-ink-muted hover:text-ink no-underline">
+    <header class="grid grid-cols-[1fr_auto] items-center gap-x-2 gap-y-1 sm:gap-y-2">
+      <div class="contents">
+        <a
+          href={dashboardHref}
+          class="justify-self-start text-[13px] text-ink-muted hover:text-ink no-underline"
+        >
           ← {dashboardReturnLabel(dashboardHref)}
         </a>
-        {/* Without a readable package name the stage id is the only handle the
+        <div class="col-span-2 flex flex-wrap items-baseline gap-x-4 gap-y-1 min-w-0">
+          {/* Without a readable package name the stage id is the only handle the
             dashboard row and this page share, so it stands in as the title. */}
-        {detail && !detail.scan.packageName ? (
-          <h1 class="font-mono text-xl font-semibold tracking-[-0.01em] m-0 break-all">
-            {detail.scan.stageId}
-          </h1>
-        ) : (
-          <h1 class="text-2xl font-semibold tracking-[-0.015em] m-0 break-words">
-            {detail?.scan.packageName || "Release review"}
-          </h1>
-        )}
-        {detail ? (
-          <MonoDetail
-            parts={[
-              // A queued review simply has not read the manifest yet.
-              detail.scan.packageName ||
-              detail.scan.status === "pending" ||
-              detail.scan.status === "running" ? null : (
-                <span key="identity">package identity unavailable</span>
-              ),
-              detail.scan.stagedVersion ? (
-                <span key="version">staged {detail.scan.stagedVersion}</span>
-              ) : null,
-              registryPhrase ? <span key="registry">{registryPhrase}</span> : null,
-              registryObservedAt ? (
-                <span key="registry-seen">seen {registryObservedAt}</span>
-              ) : null,
-              packageHref && !sameLocation(packageHref, dashboardHref) ? (
-                <a key="package" href={packageHref} class="text-ink-muted hover:text-ink">
-                  all releases →
-                </a>
-              ) : null,
-            ]}
-          />
-        ) : (
-          <LoadingLine size="inline">Loading saved review</LoadingLine>
-        )}
+          {detail && !detail.scan.packageName ? (
+            <h1 class="font-mono text-xl font-semibold tracking-[-0.01em] m-0 break-all">
+              {detail.scan.stageId}
+            </h1>
+          ) : (
+            <h1 class="text-2xl font-semibold tracking-[-0.015em] m-0 break-words">
+              {detail?.scan.packageName || "Release review"}
+            </h1>
+          )}
+          {detail ? (
+            <MonoDetail
+              parts={[
+                // A queued review simply has not read the manifest yet.
+                detail.scan.packageName ||
+                detail.scan.status === "pending" ||
+                detail.scan.status === "running" ? null : (
+                  <span key="identity">package identity unavailable</span>
+                ),
+                detail.scan.stagedVersion ? (
+                  <span key="version">staged {detail.scan.stagedVersion}</span>
+                ) : null,
+                registryPhrase ? <span key="registry">{registryPhrase}</span> : null,
+                registryObservedAt ? (
+                  <span key="registry-seen">seen {registryObservedAt}</span>
+                ) : null,
+                packageHref && packageHref !== dashboardHref ? (
+                  <a key="package" href={packageHref} class="text-ink-muted hover:text-ink">
+                    all releases →
+                  </a>
+                ) : null,
+              ]}
+            />
+          ) : (
+            <LoadingLine size="inline">Loading saved review</LoadingLine>
+          )}
+        </div>
       </div>
       {decision || onDeleteClick || reviewAgain || (detail && isComplete) ? (
-        <div class="flex flex-wrap items-center gap-3 sm:self-end">
+        <div class="col-start-2 row-start-1 flex flex-wrap items-center justify-end gap-3">
           {detail && isComplete ? (
             <div
               role="group"
@@ -186,27 +184,12 @@ export function DecisionControl({
     <div class="flex flex-wrap items-center gap-3">
       <DecisionState decision={decision} decidedAt={decidedAt} />
       {onDecideClick ? (
-        <Button variant={decision ? "secondary" : "primary"} onClick={onDecideClick}>
-          {decision ? "Update decision" : "Decide"}
+        <Button size="sm" variant="neutral" aria-haspopup="dialog" onClick={onDecideClick}>
+          {decision ? "Update decision" : "Record decision"}
         </Button>
       ) : null}
     </div>
   );
-}
-
-// The asset layer canonicalizes `@` to `%40` on a hard load, so the remembered
-// return URL and a freshly built package link can spell the same page two
-// ways. Offering "all releases" next to a back link that already goes there
-// is noise.
-function sameLocation(a: string, b: string): boolean {
-  const decode = (value: string) => {
-    try {
-      return decodeURIComponent(value);
-    } catch {
-      return value;
-    }
-  };
-  return decode(a) === decode(b);
 }
 
 /**

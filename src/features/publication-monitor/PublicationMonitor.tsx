@@ -16,7 +16,7 @@ import { Button, LoadMoreButton } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { Input } from "../../components/Input";
 import { Menu, MenuItem } from "../../components/Menu";
-import { EmptyLine, LoadingLine, SectionLabel } from "../../components/Typography";
+import { LoadingLine, SectionLabel } from "../../components/Typography";
 import { pluralize } from "../../lib/format";
 import { packageReleasesPath } from "../../lib/package-releases-path";
 import { PackageManagementDialog } from "../package-claims/PackageManagement";
@@ -128,9 +128,18 @@ export function PublicationMonitor({
     <Card as="section" padding="none" class="overflow-hidden">
       <div class="px-5 py-4 flex flex-col gap-3 md:flex-row md:items-center">
         <div class="flex-1 min-w-0 flex flex-col gap-1">
-          <SectionLabel as="h2" class="after:hidden">
-            Publication monitor
-          </SectionLabel>
+          <div class="flex items-center flex-wrap gap-x-3">
+            <SectionLabel as="h2" class="after:hidden">
+              Publication monitor
+            </SectionLabel>
+            <Show
+              when={() =>
+                model.loaded.value && !model.error.value && model.watches.value.length === 0
+              }
+            >
+              <span class="text-[12px] text-ink-muted">No packages watched.</span>
+            </Show>
+          </div>
           <p class="m-0 text-[13px] text-ink-muted">
             Alerts you when npm publishes a release of a watched package that this organization did
             not approve. It counts releases from when you start watching and never blocks one.
@@ -241,15 +250,10 @@ export function PublicationMonitor({
           </div>
         )}
       </Show>
-      <div class="border-t border-border">
+      <div class="border-border has-[li]:border-t">
         <Show when={() => !model.loaded.value}>
           <div class="p-5">
             <LoadingLine>Loading watched packages</LoadingLine>
-          </div>
-        </Show>
-        <Show when={() => model.loaded.value && model.watches.value.length === 0}>
-          <div class="p-5">
-            <EmptyLine>No packages watched.</EmptyLine>
           </div>
         </Show>
         <ul ref={listRef} class="list-none p-0 m-0">

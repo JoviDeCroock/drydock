@@ -77,8 +77,8 @@ export function GettingStarted({
             <>
               This organization has a stored read-only token. Run{" "}
               <InlineCode>{STAGE_COMMAND}</InlineCode> from your package directory to stage a
-              release, then use <strong class="font-medium text-ink">Check npm</strong> below to
-              start its review.
+              release, then use <strong class="font-medium text-ink">Check npm for releases</strong>{" "}
+              below to start its review.
             </>
           ) : (
             <>
@@ -132,8 +132,8 @@ export function NextReleasePrompt({
         {connected ? (
           <>
             Run <InlineCode>{STAGE_COMMAND}</InlineCode> in your package directory, then choose{" "}
-            <strong class="font-medium text-ink">Check npm</strong> below to review the staged
-            files.
+            <strong class="font-medium text-ink">Check npm for releases</strong> below to review the
+            staged files.
           </>
         ) : (
           <>Connect a read-only npm token to inspect staged releases before they go live.</>
@@ -192,6 +192,8 @@ export function PublishedReviewForm({
         <Input
           type="text"
           value={spec}
+          required
+          pattern={String.raw`.*\S.*`}
           placeholder={docsLink ? "package, e.g. react — or react@19.0.0" : "react or react@19.0.0"}
           aria-label="npm package name, optionally with a version"
           autoComplete="off"
@@ -201,7 +203,12 @@ export function PublishedReviewForm({
           }
           onInput={(event) => (spec.value = (event.target as HTMLInputElement).value)}
         />
-        <Button type="submit" size="sm" disabled={review.busy}>
+        <Button
+          type="submit"
+          variant={docsLink ? "primary" : "secondary"}
+          size="sm"
+          disabled={review.busy}
+        >
           <Show when={review.busy} fallback="Review it">
             Starting…
           </Show>

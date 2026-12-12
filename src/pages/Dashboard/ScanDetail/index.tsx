@@ -152,7 +152,7 @@ function ScanDetailView({ id, organizationId }: { id: string; organizationId: st
   }
 
   return (
-    <PageShell headerActions={headerActions}>
+    <PageShell class="max-sm:gap-3" headerActions={headerActions}>
       <ScanHeader model={model} view={view} />
       <ScanNotices model={model} view={view} />
       <ScanReport model={model} view={view} />
@@ -306,11 +306,13 @@ function ScanReport({ model, view }: SectionProps) {
             verdict={verdict}
             ai={ai}
             onShowVerification={() => focusReportSection("artifact-verification")}
+            readiness={<DependencyReadinessNotice model={model} />}
+            onInspectFinding={view.inspectFinding}
+            canInspectFinding={view.canInspectFinding}
             decision={
               hasDecisionControl(model, view) ? <VerdictDecision model={model} view={view} /> : null
             }
           />
-          <DependencyReadinessNotice model={model} />
           {view.releaseChecks.value ? (
             <PackagingNotes
               releaseChecks={view.releaseChecks.value}
@@ -385,6 +387,7 @@ function ScanReport({ model, view }: SectionProps) {
           ) : null}
 
           <PersistedReportSections
+            organizationId={detail.scan.organizationId}
             summary={summary}
             manifestUnreadable={detail.findings.some(
               (finding) => finding.ruleId === MANIFEST_PARSE_FAILED_RULE,

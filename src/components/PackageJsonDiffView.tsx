@@ -126,9 +126,9 @@ function ChangeList({
                       target="_blank"
                       rel="noreferrer"
                       class="ml-auto font-mono text-[11px] text-ink-muted underline hover:text-ink whitespace-nowrap"
-                      aria-label={`Open the ${row.key} package diff in a new tab`}
+                      aria-label={`Open the ${row.status === "added" ? "latest " : ""}${row.key} package diff in a new tab`}
                     >
-                      view diff
+                      {row.status === "added" ? "view latest diff" : "view diff"}
                     </a>
                   ) : null}
                 </div>

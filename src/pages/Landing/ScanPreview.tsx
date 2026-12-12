@@ -3,6 +3,7 @@ import { useSignal, useComputed, type Signal } from "@preact/signals";
 import { Badge, type BadgeTone } from "../../components/Badge";
 import { Card } from "../../components/Card";
 import { cn } from "../../components/cn";
+import { Select } from "../../components/Select";
 import { SeverityBar } from "../../components/SeverityBar";
 import { MonoDetail, SectionLabel } from "../../components/Typography";
 
@@ -36,8 +37,6 @@ const PREVIEW_FILES = {
     path: "package.json",
     status: "modified",
     lines: [
-      { tone: "unchanged", before: 3, after: 3, text: '  "version": "4.3.0",' },
-      { tone: "unchanged", before: 4, after: 4, text: '  "main": "lib/index.js",' },
       { tone: "unchanged", before: 5, after: 5, text: '  "scripts": {' },
       { tone: "unchanged", before: 6, after: 6, text: '    "build": "tsc -p .",' },
       {
@@ -54,9 +53,8 @@ const PREVIEW_FILES = {
       caption: "lifecycle script added · line 7",
       body: (
         <>
-          This release adds a <code class="font-mono text-[12px] text-ink-muted">postinstall</code>{" "}
-          hook that invokes <code class="font-mono text-[12px] text-ink-muted">lib/install.js</code>{" "}
-          during installation. Select that file to inspect what the new script does.
+          Installing this version runs <code class="font-mono text-[12px]">lib/install.js</code>.
+          Select that file to inspect the new script.
         </>
       ),
     },
@@ -148,32 +146,48 @@ export function ScanPreview() {
   return (
     <section class="flex flex-col gap-3" aria-label="Sample review">
       <SectionLabel as="h2">What a review looks like</SectionLabel>
-      <p class="m-0 text-[13px] text-ink-muted leading-[1.55]">
-        Select a file to inspect its diff and findings in this example report.
+      <p class="hidden md:block m-0 text-[13px] text-ink-muted leading-[1.55]">
+        Select a file to explore the changes and findings.
       </p>
       <Card padding="none" class="overflow-hidden">
-        <header class="px-5 pt-5 pb-4 border-b border-border flex flex-col gap-3">
-          <div class="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1">
-            <h3 class="m-0 text-lg font-semibold tracking-[-0.01em]">@acme/cli</h3>
-            <span class="font-mono text-[11px] text-ink-subtle">scan_01HXY5K9PNQE3</span>
+        <header class="p-4 md:p-5 border-b border-border grid gap-3 md:grid-cols-2 md:items-center">
+          <div class="flex flex-col gap-2">
+            <div class="flex flex-wrap items-baseline gap-x-4 gap-y-1">
+              <h3 class="m-0 text-[18px] font-semibold tracking-[-0.01em]">@acme/cli</h3>
+              <span class="font-medium text-danger-text">Manual review required</span>
+            </div>
+            <MonoDetail
+              parts={[
+                <span key="v">4.2.0 → 4.3.0</span>,
+                <span key="files">17 files</span>,
+                <span key="changed">4 changed</span>,
+              ]}
+            />
           </div>
-          <MonoDetail
-            parts={[
-              <span key="v">4.2.0 → 4.3.0</span>,
-              <span key="files">17 files</span>,
-              <span key="changed">4 changed</span>,
-              <span key="status">complete</span>,
-            ]}
+          <SeverityBar
+            counts={{ critical: 2, medium: 1 }}
+            class="max-md:hidden w-full max-w-[420px] md:justify-self-end"
           />
-          <p class="m-0 text-lg font-semibold tracking-[-0.01em] text-danger-text">
-            Manual review required
-          </p>
-          <SeverityBar counts={{ critical: 2, medium: 1 }} class="max-w-[420px]" />
         </header>
 
         <div class="grid grid-cols-1 md:grid-cols-[220px_minmax(0,1fr)] divide-y md:divide-y-0 md:divide-x divide-border">
-          <aside class="p-4 flex flex-col gap-2 bg-bg/40">
-            <span class="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-subtle">
+          <label class="flex items-center gap-3 px-4 py-2 md:hidden text-[13px] font-medium">
+            File
+            <Select
+              size="sm"
+              mono
+              value={selected}
+              onChange={(path) => (selected.value = path as PreviewFileKey)}
+            >
+              {Object.values(PREVIEW_FILES).map((file: PreviewFile) => (
+                <option key={file.path} value={file.path}>
+                  {file.path} · {file.finding?.severity ?? "no findings"}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <aside class="p-4 hidden md:flex flex-col gap-2 bg-bg/40">
+            <span class="font-mono text-[11px] uppercase md:tracking-[0.1em] text-ink-muted">
               Release tree
             </span>
             <ul class="list-none p-0 m-0 flex flex-col gap-0.5 font-mono text-[12px]">
@@ -230,12 +244,12 @@ function PreviewPane({ selected }: { selected: Signal<PreviewFileKey> }) {
   const file: PreviewFile = PREVIEW_FILES[selected.value];
   return (
     <div class="flex flex-col min-w-0">
-      <div class="px-4 py-2 bg-surface-2 flex flex-wrap items-center justify-between gap-2 border-b border-border">
+      <div class="hidden md:flex px-4 py-2 bg-surface-2 flex-wrap items-center justify-between gap-2 border-b border-border">
         <div class="flex items-center gap-2 min-w-0">
           <Badge tone={file.status}>{file.status}</Badge>
           <code class="font-mono text-[12px] text-ink-muted truncate">{file.path}</code>
         </div>
-        <span class="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-subtle">
+        <span class="font-mono text-[11px] uppercase md:tracking-[0.1em] text-ink-muted">
           4.2.0 → 4.3.0
         </span>
       </div>
@@ -314,7 +328,7 @@ function TreeFileRow({
 }) {
   const rowClass = useComputed(() =>
     cn(
-      "w-full text-left font-mono text-[12px] flex items-center gap-2 py-0.5 pr-1.5 pl-1 rounded cursor-pointer transition-colors duration-150 ease-out",
+      "w-full text-left font-mono text-[13px] flex items-center gap-2 min-h-8 max-sm:min-h-11 py-0.5 pr-1.5 pl-1 rounded cursor-pointer transition-colors duration-150 ease-out",
       selected.value === fileKey
         ? "bg-surface-2 text-ink"
         : cn(treeToneClass[tone], "hover:bg-surface-2/60"),
@@ -404,7 +418,7 @@ function FindingAnnotation({
     <div class={cn("border-t border-border border-l-2 px-4 py-3 flex flex-col gap-1.5", toneClass)}>
       <div class="flex items-center gap-2 flex-wrap">
         <Badge tone={severity}>{severity}</Badge>
-        <span class="font-mono text-[11px] uppercase tracking-[0.1em] text-ink-subtle">
+        <span class="font-mono text-[11px] uppercase md:tracking-[0.1em] text-ink-muted">
           {caption}
         </span>
       </div>

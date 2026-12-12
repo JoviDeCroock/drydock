@@ -6,6 +6,7 @@ import { ensureHighlighter, type TokenLine, useLineTokens } from "./highlight";
 import { codeFold } from "./code-fold";
 
 export function CodeBlock({
+  id,
   name,
   title,
   lang,
@@ -13,6 +14,7 @@ export function CodeBlock({
   copyLabel,
   children,
 }: {
+  id?: string;
   name?: string;
   title?: string;
   lang?: string;
@@ -45,7 +47,9 @@ export function CodeBlock({
           </span>
         ) : null}
         {title ? (
-          <span class="text-[13px] font-medium text-ink min-w-0 truncate">{title}</span>
+          <span class="text-[13px] font-medium text-ink min-w-0 [overflow-wrap:anywhere]">
+            {title}
+          </span>
         ) : (
           <span class="font-mono text-[12px] text-ink-muted min-w-0 truncate">{name}</span>
         )}
@@ -63,11 +67,17 @@ export function CodeBlock({
     </div>
   );
 
-  const body = <CodePre tokens={tokens} text={children} />;
+  const body = (
+    <CodePre
+      tokens={tokens}
+      text={children}
+      class={lang === "markdown" ? "whitespace-pre-wrap [overflow-wrap:anywhere]" : undefined}
+    />
+  );
 
   if (!fold.foldable) {
     return (
-      <div class={shellClass}>
+      <div id={id} class={shellClass}>
         {toolbar}
         {body}
       </div>
@@ -75,7 +85,7 @@ export function CodeBlock({
   }
 
   return (
-    <details open={defaultOpen} class={cn(shellClass, "group")}>
+    <details id={id} open={defaultOpen} class={cn(shellClass, "group")}>
       {/* The peek duplicates the first lines of the block below it, so it is
           decoration for assistive technology; naming the summary explicitly
           keeps the whole snippet out of the toggle's accessible name. */}

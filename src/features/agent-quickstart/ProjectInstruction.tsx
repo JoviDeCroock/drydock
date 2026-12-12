@@ -12,7 +12,12 @@ export function ProjectInstruction() {
       <CodeBlock title="AGENTS.md · package review" lang="markdown" copyLabel="Copy instruction">
         {projectInstruction}
       </CodeBlock>
-      <a href="/agents/package-review.md" class="text-[13px] self-start">
+      <a
+        href="/agents/package-review.md"
+        target="_blank"
+        rel="noopener noreferrer"
+        class="text-[13px] self-start"
+      >
         Read the plain-text instruction →
       </a>
     </div>

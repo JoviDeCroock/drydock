@@ -1,6 +1,10 @@
 import type { ComponentChildren } from "preact";
-import { useComputed, type ReadonlySignal, type Signal } from "@preact/signals";
+import { Show } from "@preact/signals/utils";
+import { useId, useRef } from "preact/hooks";
+import { useComputed, useSignal, type ReadonlySignal, type Signal } from "@preact/signals";
 import type { DiffEntry } from "../../../server/lib/review";
+import { cn } from "../../components/cn";
+import { Button } from "../../components/Button";
 import { Card } from "../../components/Card";
 import { FileTree } from "../../components/FileTree";
 import { Input } from "../../components/Input";
@@ -55,18 +59,26 @@ export function ReviewWorkbench({
   // trailing rule.
   diffAside?: ComponentChildren;
 }) {
+  const treeId = useId();
+  const treeToggle = useRef<HTMLButtonElement>(null);
+  const expanded = useSignal(false);
+  const treeClass = useComputed(() =>
+    cn("flex-col gap-3 px-5 pt-3 pb-5 min-h-0", expanded.value ? "flex" : "hidden lg:flex"),
+  );
   const visibleEntries = useComputed(() =>
     filterDiffEntries(entries.value, fileFilter.value, changedFilesOnly.value),
   );
   const notice = treeNotice?.value ?? null;
 
-  // The tree caps at 720px rather than fixing that height, and the diff panel
-  // is unconstrained (`DiffView` caps its own scroll region at 560px). The grid
-  // stretches both to the taller of the two, so a two-line diff now sits in a
-  // two-line card instead of 720px of empty space — which matters more now that
-  // the workbench is the first thing on the page. Stacked below `lg`, the tree
-  // caps lower and scrolls inside itself, so a large release's tree does not
-  // push the diff thousands of pixels down a phone screen.
+  // Keep the tree mounted so closing it on a phone preserves the filter,
+  // folder expansion and scroll position across file selections.
+  const selectFile = (path: string) => {
+    onSelect(path);
+    if (expanded.peek() && treeToggle.current?.getClientRects().length) {
+      expanded.value = false;
+      treeToggle.current.focus();
+    }
+  };
   return (
     <section
       id={id}
@@ -75,47 +87,66 @@ export function ReviewWorkbench({
     >
       <Card
         as="aside"
-        padding="compact"
-        class="flex flex-col gap-3 max-h-[360px] lg:max-h-[720px] overflow-hidden"
+        padding="none"
+        class="flex flex-col max-h-[360px] lg:max-h-[720px] overflow-hidden"
       >
-        <SectionLabel as="h2">Release tree</SectionLabel>
-        <Input
-          type="search"
-          value={fileFilter.value}
-          placeholder="Filter files"
-          aria-label="Filter files"
-          onInput={(e) => (fileFilter.value = (e.target as HTMLInputElement).value)}
-          autoComplete="off"
-          spellcheck={false}
-        />
-        <div class="flex flex-wrap items-center justify-between gap-2">
-          <label class="flex items-center gap-2 text-[13px] text-ink-muted">
-            <input
-              type="checkbox"
-              checked={changedFilesOnly.value}
-              onChange={(e) => (changedFilesOnly.value = (e.target as HTMLInputElement).checked)}
-            />
-            Changed files only
-          </label>
-          {notice ? null : (
-            <span class="font-mono text-[11px] text-ink-subtle">
-              {visibleEntries.value.length} / {entries.value.length}
-            </span>
-          )}
+        <div class="flex items-center justify-between gap-2 px-4 py-1 lg:px-5 lg:pt-5 lg:pb-0">
+          <SectionLabel as="h2" class="flex-1">
+            Release tree
+          </SectionLabel>
+          <Button
+            ref={treeToggle}
+            size="sm"
+            variant="ghost"
+            class="lg:hidden"
+            aria-expanded={expanded}
+            aria-controls={treeId}
+            onClick={() => (expanded.value = !expanded.peek())}
+          >
+            <Show when={expanded} fallback="Browse files">
+              Hide files
+            </Show>
+          </Button>
         </div>
-        <div class="flex flex-col overflow-y-auto flex-1 min-h-0 border-t border-border pt-2">
-          {notice === "loading" ? (
-            <IndeterminateBar class="my-1" />
-          ) : notice === "unavailable" ? (
-            <EmptyLine class="my-1">No files to list.</EmptyLine>
-          ) : (
-            <FileTree
-              entries={visibleEntries.value}
-              selectedPath={selectedPath.value}
-              onSelect={onSelect}
-              findingCounts={findingCounts.value}
-            />
-          )}
+        <div id={treeId} class={treeClass}>
+          <Input
+            type="search"
+            value={fileFilter.value}
+            placeholder="Filter files"
+            aria-label="Filter files"
+            onInput={(e) => (fileFilter.value = (e.target as HTMLInputElement).value)}
+            autoComplete="off"
+            spellcheck={false}
+          />
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label class="flex items-center gap-2 text-[13px] text-ink-muted">
+              <input
+                type="checkbox"
+                checked={changedFilesOnly.value}
+                onChange={(e) => (changedFilesOnly.value = (e.target as HTMLInputElement).checked)}
+              />
+              Changed files only
+            </label>
+            {notice ? null : (
+              <span class="font-mono text-[11px] text-ink-subtle">
+                {visibleEntries.value.length} / {entries.value.length}
+              </span>
+            )}
+          </div>
+          <div class="flex flex-col overflow-y-auto flex-1 min-h-0 border-t border-border pt-2">
+            {notice === "loading" ? (
+              <IndeterminateBar class="my-1" />
+            ) : notice === "unavailable" ? (
+              <EmptyLine class="my-1">No files to list.</EmptyLine>
+            ) : (
+              <FileTree
+                entries={visibleEntries.value}
+                selectedPath={selectedPath.value}
+                onSelect={selectFile}
+                findingCounts={findingCounts.value}
+              />
+            )}
+          </div>
         </div>
       </Card>
 
