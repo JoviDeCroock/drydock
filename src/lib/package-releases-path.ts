@@ -11,6 +11,8 @@
  * organization's history, and a link without it would show whichever
  * organization the reader's browser last had active.
  */
+import { scanEcosystem } from "../../server/lib/public-feed";
+import type { PersistedScanDetail } from "../models/scan-api";
 import { encodePackageName } from "./package-diff-path";
 
 export function packageReleasesPath(
@@ -23,6 +25,12 @@ export function packageReleasesPath(
   if (organizationId) params.set("org", organizationId);
   const qs = params.toString();
   return `/dashboard/packages/${encodePackageName(packageName)}${qs ? `?${qs}` : ""}`;
+}
+
+export function scanPackageHref(scan: PersistedScanDetail["scan"] | undefined): string | null {
+  if (!scan?.packageName) return null;
+  const ecosystem = scan.ecosystem ?? scanEcosystem(scan.source ?? "manual", scan.summaryJson);
+  return packageReleasesPath(scan.packageName, ecosystem, scan.organizationId);
 }
 
 export function packageReleasesApiPath(

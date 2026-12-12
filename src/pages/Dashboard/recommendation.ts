@@ -118,7 +118,7 @@ export function getReleaseRecommendation(
             : "Do not approve until the highlighted release evidence is explained. Rejecting blocks the configured protected publish job.",
         }
       : {
-          label: "block manual approval",
+          label: "do not approve on npm yet",
           tone,
           copy: "Do not approve this staged publish on npm until the highlighted release evidence is explained.",
         };

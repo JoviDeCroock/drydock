@@ -29,7 +29,7 @@ Visual rules (type, color, glyphs, states) live in [design.md](./design.md). Lin
 4. Links to Worker routes (`/public/*`, `/api/*`) need `target="_blank"` + `rel="noreferrer"`, or `download`: `preact-iso` intercepts same-origin anchors and those paths have no `<Route>`. `test/server-route-links.test.ts` guards literal hrefs.
 5. `src/features/error-report/AppErrorBoundary.tsx` wraps the router: a render error (or a failed `lazyRoute` chunk load after a deploy) shows a recovery card (reload, `mailto:` bug report, copyable details) that clears on the next navigation. `src/features/error-report/bug-report.ts` drops query and hash and redacts a `/reports/:token` token; nothing is sent automatically. Contacts: `src/lib/contact.ts`.
 6. Public page metadata lives in `src/lib/seo-metadata.ts`; static pages are prerendered by `src/index.tsx`. The Worker rewrites diff-page title, description, canonical, and social metadata in `server/lib/public-diff/page.ts` before JavaScript runs. Package-only npm/PyPI pages keep the static social card; version pairs use a generated card.
-7. The homepage has one fixed hero and public-diff action in both prerendered HTML and client render (description shared with `homePageSeo`); no variant assignment or copy swap during hydration. Keep the initial canonical aligned with client metadata and `public/sitemap.xml`.
+7. The public diff form keeps focus on Package and explains blank or whitespace-only submissions inline. The homepage has one fixed hero and public-diff action in both prerendered HTML and client render (description shared with `homePageSeo`); no variant assignment or copy swap during hydration. Keep the initial canonical aligned with client metadata and `public/sitemap.xml`.
 8. Pages never import another page's directory; code shared by two surfaces moves to `src/features/` (lint: `boundaries-local/no-cross-page-import`).
 
 ### Public review entry points
@@ -71,14 +71,14 @@ Scan detail, `/diff`, and the public report render one review from `src/features
 2. The diff panel is the caller's `children`, because "previous side" differs per surface; a surface-wide caveat about that side goes in `diffAside` (the File diff label's trailing slot), not above every file.
 3. A surface whose entries are not yet the comparison on screen passes `treeNotice` (`loading` or `unavailable`) instead of a stale or empty tree.
 4. The notice is state only: the surface reports version, progress, failure reason, and "Try again" once, beside its picker (scan detail: a loading line in the picker row, one warn `Alert` under it for any failed comparison, baseline or picked); the diff panel only says it is waiting or has no comparison loaded. A version's compare failure is reported only while that version is the comparison shown.
-5. Below `lg` the tree card caps at 360px and scrolls inside itself, so a large tree does not push the diff down a phone screen.
+5. Below `lg`, **Browse files** opens the tree above the selected diff. The tree caps at 360px and scrolls internally. Selecting a file closes the picker and returns focus to the toggle. Filters and expanded folders persist. Wider layouts keep the tree visible.
 
 Surface-specific code stays with its page: `src/pages/Dashboard/ScanDetail/diff-helpers.ts` holds `scanFilesToFileRecords`, `annotatePersistedFindings`, `selectReleaseTree`, and the `DiffWorkbench` state machine.
 
 ## Headers and session
 
 1. Every signed-in page uses `AppHeaderActions` (`src/features/account/AppHeaderActions.tsx`): `Reviews`, `Dependencies` (only for an organization the `dependency-review` rollout flag covers, or on its own pages), and `Settings` (current one `aria-current="page"`, accent text), `Feedback`, the organization switcher where org-scoped, the user menu. `/dashboard` is "Reviews" in every link.
-2. Marketing header: `Package diff` · `Docs` · `Feedback` · `Sign in`. Feedback always sits after navigation and before account controls; header actions render `HeaderFeedback` (`src/components/PageShell.tsx`) themselves so DOM and tab order match. Without header actions Feedback shows alone; at phone width beside header actions it hides (header max two rows) and the footer Contact column carries it.
+2. The marketing header marks the current diff or docs index with `aria-current="page"`. Marketing header: `Package diff` · `Docs` · `Feedback` · `Sign in`. Feedback always sits after navigation and before account controls; header actions render `HeaderFeedback` (`src/components/PageShell.tsx`) themselves so DOM and tab order match. Without header actions Feedback shows alone; at phone width beside header actions it hides (header max two rows) and the footer Contact column carries it.
 3. Every `/dashboard*` page runs `useAuthedDashboardSession` on mount: load session, redirect signed-out visitors to `/login?returnTo=<page>`, remember list surfaces as the back link, then run page loads.
 4. A page whose model is built from a route param (scan detail, package releases) renders under `key={param}` so a new param remounts with a fresh model and guard.
 5. Links into a review use `scanDetailPath` (`src/lib/scan-detail-path.ts`), which carries `?org=`. A link without it (the workflow-gate GitHub comment is capped at 140 characters) is resolved via `GET /api/v1/scans/:id/organization`, which names which of the reader's organizations holds the review; the page pins it and writes it to the URL. If none does or the lookup fails, the remembered organization is used; anything else is the same not-found. Switching organization on scan detail leaves for that organization's reviews.
@@ -88,13 +88,13 @@ Surface-specific code stays with its page: `src/pages/Dashboard/ScanDetail/diff-
 
 | Surface | Order |
 | --- | --- |
-| Scan detail | Identity header → verdict strip → dependency readiness notice (when applicable) → version picker → workbench → review notes (`CollapsibleCard`) → risk index → manifest sections → pending package-management row → `ReleaseTimeline`. |
+| Scan detail | Identity header → verdict card with dependency readiness and decision → version picker → workbench → review notes (`CollapsibleCard`) → risk index → manifest sections → pending package-management row → `ReleaseTimeline`. |
 | Public report | Identity header → verdict card (risk grade, not the approver recommendation) → workbench → full risk index → closing block. |
 
 Scan detail rules:
 
 1. Header is identity only: package, a plain-text metadata line (staged version, npm state with observation time, other releases) with no Badges, and Share / Export JSON. Risk and comparison are not repeated there.
-2. Verdict strip: recommendation with risk grade and any assistant note in one mono caption; a `manual review` Badge only when the assistant asks; the recorded decision beside its button. On a completed review the decision lives in the strip; otherwise (e.g. a failed gate review, which has no strip) in the header.
+2. Completed reviews label the release risk next to the Drydock recommendation. **Record decision** opens the decision dialog. The adjacent inspection link jumps to the finding. The artifact risk appears only when it differs. A manual review badge appears only when the assistant asks. The dependency warning has its own column with details and retry. On phones it follows the decision and finding controls. Reviews without a verdict keep the decision in the header.
 3. Review notes cover why the verdict reads that way, release memory, release changes, the advisory AI assessment, source binding. They open by default and stay collapsible. The disclosure header has no trailing rule, since the first nested section label draws one, and it does not repeat nested section names.
 4. The risk index states each finding once: a release finding the diff shows is counted, not repeated (the notes list it); a pre-existing finding the diff shows gets a one-line row keeping its reason; only what the diff cannot show (AI findings, release-process signals, files outside the comparison, package context) gets a card.
 5. The package-management choice, when pending, is a compact row under a `Package management` SectionLabel at the end; it gates monitoring and the badge, not this review.
@@ -109,7 +109,7 @@ The public report's closing block states only where the reviewed bytes came from
 
 ### Dependency readiness
 
-`DependencyReadinessNotice` (`src/pages/Dashboard/ScanDetail/DependencyReadinessNotice.tsx`) sits directly under the verdict strip, beside the decision it informs. Eligibility and wording: `src/features/dependency-readiness.ts`; pinned by `test/dependency-readiness-view.test.ts`. Registry contract: [npm-staged-publishing.md](./npm-staged-publishing.md#dependency-readiness).
+`DependencyReadinessNotice` (`src/pages/Dashboard/ScanDetail/DependencyReadinessNotice.tsx`) sits alongside the recommendation inside the verdict card. The consequence and retry stay visible. **Dependency details** expands the list of affected packages and links. Eligibility and wording: `src/features/dependency-readiness.ts`; pinned by `test/dependency-readiness-view.test.ts`. Registry contract: [npm-staged-publishing.md](./npm-staged-publishing.md#dependency-readiness).
 
 | Condition | Presentation / action |
 | --- | --- |
@@ -131,21 +131,22 @@ The public report's closing block states only where the reviewed bytes came from
 | Tile | Counts | Opens |
 | --- | --- | --- |
 | Waiting on you | Completed npm reviews, no decision, npm status unknown/`staged`/`validating`; detail: oldest age | its `?filter=` |
-| npm still scanning | `validating`; detail: how many have a finished Drydock review | its `?filter=` |
+| npm still scanning | `validating` and how many have a finished Drydock review | Informational only |
 | Published, no decision · 30d | `published_without_decision`, scans created in the last 30 days; `danger` text when above 0 (`warn-text` read as a brand link) | its `?filter=` |
 | Decided · 30d | Approved vs rejected, median completion-to-decision time | `decided` (same window) |
 
 1. The first three count only npm staged sources (`manual`, `auto_discovery`); workflow-gate and published-pair scans carry no npm stage.
 2. Re-read whenever the list changes; join an in-flight request instead of repeating it; keep previous figures during refresh.
-3. Only the Published tile takes a tone. Absent for an organization with no scans; otherwise a mono loading or error line. Mono tabular numbers under 11px mono labels; 2x2 below `lg`. A detail line appears only when it adds a figure.
+3. Always show the waiting count when the organization has scans. Omit empty secondary counts. The inline summary wraps on narrow screens. Published without decision is the only count with a danger color.
+4. **Refresh list** reloads existing reviews. **Check npm for releases** discovers staged releases and starts their reviews.
 
 ### Review rows
 
-1. One leading chip: release risk, or lifecycle status while there is none. A second chip only when `registryStatusBadge` (`src/features/registry-status.ts`) returns a tone (blocked; awaiting approval after an approval here; published with no decision or a rejection here). Quieter npm states end the mono meta line as text.
-2. No "undecided" chip: the Decide button says it; gate or superseded rows without a button say `undecided` / `superseded` in text. A decision renders as `DecisionState` text beside Update. Row buttons are `secondary`.
+1. One leading chip: release risk, or lifecycle status while there is none. A second chip only when `registryStatusBadge` (`src/features/registry-status.ts`) returns a tone (blocked; awaiting approval after an approval here; published with no decision or a rejection here). Quieter npm states appear at the end of the metadata line.
+2. **Open review** is the visible action on a completed row. The menu holds **Record decision** or **Update decision** when available, and **Release history** for named packages. Outside the Undecided filter, rows without a decision say so. A quick decision shows the release grade and any different artifact grade. Older reviews with only an artifact grade show it as such. Both choices carry equal weight because the queue lacks the full verdict.
 3. The package name opens the package release view once the review has an outcome; while queued or running it opens the review (`scanRowPackageLink`, `src/pages/Dashboard/scan-row-link.ts`).
-4. Name and version are styled apart, not one `name@version`: name in ink (accent on hover), then the mono accent version that always opens the review. The row menu names both (`Open review`, `Release history`).
-5. The meta line names the origin only when not the default (`started in Drydock` is omitted). A failed review says `attempted` and offers a secondary `Open review`, where the failure and any `Review again` live; the list projection lacks the failure code.
+4. Name and version are styled apart, not one `name@version`: name in ink (accent on hover), then the baseline and a linked candidate version that opens the review.
+5. The metadata says `scanned` for completed reviews and names the origin only when not the default (`started in Drydock` is omitted). A failed review says `attempted` and offers a secondary `Open review`, where the failure and any `Review again` live; the list projection lacks the failure code.
 
 ### Batch approval
 
@@ -157,7 +158,7 @@ The public report's closing block states only where the reviewed bytes came from
 
 1. Owners and admins of an empty workspace see the published review form first. npm setup and the optional GitHub Actions link follow it. The standalone form stays available outside the first-run panel.
 2. The scan overview carries two organization-wide flags, independent of filters and the decision window. A completed published npm comparison (`hasPublishedNpmReview`) keeps a smaller staging prompt available until a staged or gated scan exists (`hasPrepublishScan`). An unavailable overview never triggers setup.
-3. The next step is to connect npm in settings or, once validated, stage a release and use **Check npm**. A saved npm comparison can also show the connection prompt on its report. Alert follow-ups do not show it there.
+3. The next step is to connect npm in settings or, once validated, stage a release and use **Check npm for releases**. A saved npm comparison can also show the connection prompt on its report. Alert follow-ups do not show it there.
 4. Dismissal is local to the active organization. Existing completion markers also suppress the prompt because older clients stored dismissals and automatic completions together.
 
 ### Publication monitor card

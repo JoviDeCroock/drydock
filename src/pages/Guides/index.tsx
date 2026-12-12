@@ -199,7 +199,7 @@ const GUIDES: Record<DiscoveryGuidePath, GuideContent> = {
       action: { href: "/docs#workflow-gating", label: "Protect a VS Code release" },
     },
     primary: { href: "/docs#workflow-gating", label: "Protect a VS Code release" },
-    secondary: { href: "/docs#gate-workflow", label: "Read the VS Code example" },
+    secondary: { href: "/docs#vscode-workflow", label: "Read the VS Code example" },
   },
   "/package-tarball-diff": {
     relatedTitle: "Public package diff",

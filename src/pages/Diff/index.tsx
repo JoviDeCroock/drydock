@@ -1,4 +1,4 @@
-import { useEffect } from "preact/hooks";
+import { useEffect, useRef } from "preact/hooks";
 import { useComputed, useModel, useSignal } from "@preact/signals";
 import { Show } from "@preact/signals/utils";
 import { useLocation } from "preact-iso";
@@ -201,7 +201,7 @@ function DiffPackageResolver({
 const NAME_FIELD: Record<DiffEcosystem, { label: string; placeholder: string }> = {
   npm: {
     label: "npm package name or pkg.pr.new URL",
-    placeholder: "package name or pkg.pr.new URL, e.g. react",
+    placeholder: "e.g. react or @preact/signals",
   },
   pypi: { label: "PyPI project name", placeholder: "project name, e.g. requests" },
   atpm: {
@@ -221,11 +221,20 @@ function DiffLanding() {
   const packageName = useSignal("");
   const busy = useSignal(false);
   const error = useSignal<string | null>(null);
+  const packageInput = useRef<HTMLInputElement>(null);
+  const missingPackage = useSignal(false);
   const namePlaceholder = useComputed(() => NAME_FIELD[ecosystem.value].placeholder);
   const nameLabel = useComputed(() => NAME_FIELD[ecosystem.value].label);
 
   const open = async (input: string) => {
-    if (!input || busy.peek()) return;
+    if (busy.peek()) return;
+    if (!input) {
+      error.value = null;
+      missingPackage.value = true;
+      packageInput.current?.focus();
+      return;
+    }
+    missingPackage.value = false;
     const eco = ecosystem.peek();
     busy.value = true;
     error.value = null;
@@ -259,81 +268,98 @@ function DiffLanding() {
   return (
     <PageShell class="gap-12" headerActions={<MarketingHeaderActions authed={authed} />}>
       <PageSeo metadata={packageDiffSeo()} />
-      <section class="pt-8 pb-2 md:pt-12 border-t border-border flex flex-col gap-5">
-        <h1 class="text-4xl md:text-5xl font-semibold tracking-[-0.03em] leading-[1.05] max-w-[760px] m-0">
-          Compare npm, PyPI, or atpm releases.
-        </h1>
-        <p class="text-[17px] text-ink-muted max-w-[620px] leading-[1.6] m-0">
-          Compare published versions file by file and inspect supply-chain findings in the diff. You
-          can also paste a <span class="font-mono text-[15px]">pkg.pr.new</span> URL to review a
-          pull-request preview build. No account needed.
-        </p>
-        <form
-          class="flex flex-wrap gap-3 items-end max-w-[620px]"
-          onSubmit={(event) => {
-            event.preventDefault();
-            void open(packageName.peek().trim());
-          }}
-        >
-          <div class="min-w-[100px]">
-            <Field label="Ecosystem" for="diff-ecosystem">
-              <Select
-                id="diff-ecosystem"
-                value={ecosystem}
-                onChange={(value) => (ecosystem.value = isDiffEcosystem(value) ? value : "npm")}
-              >
-                {Object.keys(NAME_FIELD).map((id) => (
-                  <option key={id} value={id}>
-                    {ecosystemLabel(id)}
-                  </option>
-                ))}
-              </Select>
-            </Field>
-          </div>
-          {/* The visible label stays generic so it can be the accessible name;
+      <div class="grid gap-10 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)] lg:items-start border-t border-border">
+        <section class="pt-8 pb-2 md:pt-12 flex flex-col gap-5 min-w-0">
+          <h1 class="text-[34px] md:text-[50px] text-balance font-semibold tracking-[-0.03em] leading-[1.05] max-w-[760px] m-0">
+            Compare npm, PyPI, or atpm releases.
+          </h1>
+          <p class="text-[17px] text-ink-muted max-w-[620px] leading-[1.6] m-0">
+            Compare the latest releases file by file, then switch versions in the diff. No account
+            needed.
+          </p>
+          <form
+            class="grid sm:grid-cols-[auto_minmax(0,1fr)_auto] items-end gap-3 max-w-[760px]"
+            onSubmit={(event) => {
+              event.preventDefault();
+              void open(packageName.peek().trim());
+            }}
+          >
+            <div class="min-w-[100px]">
+              <Field label="Ecosystem" for="diff-ecosystem">
+                <Select
+                  id="diff-ecosystem"
+                  value={ecosystem}
+                  onChange={(value) => (ecosystem.value = isDiffEcosystem(value) ? value : "npm")}
+                >
+                  {Object.keys(NAME_FIELD).map((id) => (
+                    <option key={id} value={id}>
+                      {ecosystemLabel(id)}
+                    </option>
+                  ))}
+                </Select>
+              </Field>
+            </div>
+            {/* The visible label stays generic so it can be the accessible name;
               the ecosystem-specific hint (pkg.pr.new URL, project name, DID)
               lives in the placeholder and description. */}
-          <Field label="Package" for="diff-package-name" class="flex-1 min-w-[240px]">
-            <Input
-              id="diff-package-name"
-              type="text"
-              value={packageName}
-              placeholder={namePlaceholder}
-              aria-description={nameLabel}
-              autoComplete="off"
-              spellcheck={false}
-              class="w-full"
-              onInput={(event) => (packageName.value = (event.target as HTMLInputElement).value)}
-            />
-          </Field>
-          <Button type="submit" disabled={busy}>
-            <Show when={busy} fallback="Diff latest versions">
-              Loading versions…
+            <Field label="Package" for="diff-package-name" class="min-w-0">
+              <Input
+                ref={packageInput}
+                aria-invalid={missingPackage}
+                aria-describedby="diff-package-help"
+                id="diff-package-name"
+                type="text"
+                value={packageName}
+                placeholder={namePlaceholder}
+                autoComplete="off"
+                spellcheck={false}
+                class="w-full"
+                onInput={(event) => {
+                  packageName.value = event.currentTarget.value;
+                  if (packageName.value.trim()) missingPackage.value = false;
+                }}
+              />
+            </Field>
+            <Button type="submit" disabled={busy}>
+              <Show when={busy} fallback="Diff latest versions">
+                Loading versions…
+              </Show>
+            </Button>
+          </form>
+          <div id="diff-package-help" class="-mt-2 text-[13px] text-ink-muted">
+            <span class="sr-only">{nameLabel}. </span>
+            <Show when={missingPackage}>
+              <p class="m-0 text-danger-text font-medium" role="alert">
+                Enter a package name to compare releases.
+              </p>
             </Show>
-          </Button>
-        </form>
-        <Show when={error}>{(message) => <DiffFailureAlert message={message} />}</Show>
-      </section>
+            <p class="m-0">
+              For a pull request preview, paste a{" "}
+              <code class="font-mono text-[12px]">pkg.pr.new</code> URL.
+            </p>
+          </div>
+          <Show when={error}>{(message) => <DiffFailureAlert message={message} />}</Show>
+        </section>
+        <section class="flex flex-col gap-3 lg:col-span-2" aria-label="Notable supply-chain diffs">
+          <SectionLabel as="h2">Explore example diffs</SectionLabel>
+          <IncidentDiffCards />
+        </section>
 
-      <section class="flex flex-col gap-3" aria-label="Notable supply-chain diffs">
-        <SectionLabel as="h2">Explore example diffs</SectionLabel>
-        <IncidentDiffCards />
-      </section>
-
-      <section class="flex flex-col gap-3">
-        <SectionLabel as="h2">Why diff the artifact</SectionLabel>
-        <Muted class="m-0 text-[14px] leading-[1.65] max-w-[680px]">
-          A package archive can include generated code, bundled dependencies, and install scripts
-          that were absent from the pull request. Comparing registry artifacts shows what changed in
-          the files users receive.
-        </Muted>
-        <Muted class="m-0 text-[13px] leading-[1.6] max-w-[680px]">
-          This public tool uses deterministic rules to flag changes that need attention. Drydock
-          reads the package files without executing their code; AI review is available only on
-          authenticated reviews.
-        </Muted>
-      </section>
-
+        <section class="flex flex-col gap-3 lg:col-start-2 lg:row-start-1 lg:border-l lg:border-border lg:pl-8 lg:mt-12">
+          <SectionLabel as="h2">What to look for</SectionLabel>
+          <ul class="m-0 pl-5 text-[14px] leading-[1.6] text-ink-muted list-disc space-y-1">
+            <li>Scripts that run during installation</li>
+            <li>New or changed dependencies</li>
+            <li>Generated files missing from the source diff</li>
+          </ul>
+          <Muted class="m-0 text-[13px] leading-[1.6] max-w-[680px]">
+            Drydock compares published files without running them.
+          </Muted>
+          <a class="text-[13px] font-medium self-start" href="/package-tarball-diff">
+            How package diffs work →
+          </a>
+        </section>
+      </div>
       <DependencyPrIntegrations />
 
       <AikidoPartnerStrip placement="diff" />

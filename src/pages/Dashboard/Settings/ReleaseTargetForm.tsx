@@ -1,5 +1,6 @@
 import { useEffect } from "preact/hooks";
 import { useModel } from "@preact/signals";
+import { installationSettingsUrl } from "../../../features/publisher-setup/links";
 import type { PublicGithubAppInstallation } from "../../../models/github-app";
 import { ReleaseTargetsModel } from "../../../models/release-targets";
 import { Alert } from "../../../components/Alert";
@@ -25,13 +26,12 @@ export function ReleaseTargetForm({
 
   // Always default to the first active installation; the picker is intentionally
   // not surfaced, so keep the selected installation pinned to the one we have.
-  const installationIds = activeInstallations.map((row) => row.id).join(",");
+  const installation = activeInstallations.find((row) => row.id === installationRowId);
   useEffect(() => {
-    const stillValid = activeInstallations.some((row) => row.id === installationRowId);
-    if (!stillValid && activeInstallations.length) {
+    if (!installation && activeInstallations.length) {
       targets.selectInstallation(activeInstallations[0].id);
     }
-  }, [installationIds, installationRowId]);
+  }, [installation, activeInstallations, installationRowId]);
 
   const onSubmit = async (event: Event) => {
     event.preventDefault();
@@ -41,7 +41,7 @@ export function ReleaseTargetForm({
   return (
     <SettingsCardForm onSubmit={onSubmit}>
       <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
-        <RepositorySelector targets={targets} />
+        <RepositorySelector targets={targets} installation={installation} />
         <EnvironmentSelector targets={targets} />
       </div>
 
@@ -58,7 +58,13 @@ export function ReleaseTargetForm({
   );
 }
 
-function RepositorySelector({ targets }: { targets: ReleaseTargets }) {
+function RepositorySelector({
+  targets,
+  installation,
+}: {
+  targets: ReleaseTargets;
+  installation?: PublicGithubAppInstallation;
+}) {
   const installationRowId = targets.formInstallationRowId.value;
   const repositoryFullName = targets.formRepositoryFullName.value;
   const submitting = targets.formSubmitting.value;
@@ -106,16 +112,13 @@ function RepositorySelector({ targets }: { targets: ReleaseTargets }) {
           to remap it, or grant the GitHub App access to another repository.
         </Muted>
       ) : null}
-      {installationRowId &&
-      !repositoryError &&
-      repositoryStatus === "idle" &&
-      accessibleCount === 0 ? (
+      {installation && !repositoryError && repositoryStatus === "idle" && accessibleCount === 0 ? (
         <Muted class="text-[12px] mt-1.5">
           This installation has no accessible repositories. Grant the GitHub App access to a
           repository in{" "}
           <a
             class="underline"
-            href="https://github.com/settings/installations"
+            href={installationSettingsUrl(installation)}
             target="_blank"
             rel="noreferrer"
           >

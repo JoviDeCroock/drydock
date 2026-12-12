@@ -18,10 +18,20 @@ export function MarketingHeaderActions({ authed }: { authed: Signal<boolean> }) 
           Reviews
         </LinkButton>
       </Show>
-      <LinkButton href="/diff" variant="ghost" size="sm">
+      <LinkButton
+        href="/diff"
+        aria-current={location.path === "/diff" ? "page" : undefined}
+        variant="ghost"
+        size="sm"
+      >
         Package diff
       </LinkButton>
-      <LinkButton href="/docs" variant="ghost" size="sm">
+      <LinkButton
+        href="/docs"
+        aria-current={location.path === "/docs" ? "page" : undefined}
+        variant="ghost"
+        size="sm"
+      >
         Docs
       </LinkButton>
       <HeaderFeedback hideOnPhone />

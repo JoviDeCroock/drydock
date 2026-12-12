@@ -61,12 +61,12 @@ export function OrgSwitcher({
         triggerAriaLabel="Switch organization"
         triggerClass={cn(
           "inline-flex items-center gap-2 bg-surface border border-border rounded-md px-3 py-1.5",
-          "text-[13px] text-ink font-mono transition-colors duration-150",
+          "text-[13px] text-ink font-medium transition-colors duration-150",
           "hover:border-border-strong",
         )}
         trigger={() => (
           <>
-            <span class="truncate max-w-[120px] sm:max-w-[180px]">{triggerLabel}</span>
+            <span class="truncate max-w-[min(36vw,160px)] sm:max-w-[180px]">{triggerLabel}</span>
             {active?.isPersonal ? (
               <span class="hidden sm:inline text-ink-subtle text-[11px]">(personal)</span>
             ) : null}

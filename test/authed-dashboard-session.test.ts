@@ -1,5 +1,6 @@
 import { readFileSync } from "node:fs";
-import { describe, expect, test } from "vitest";
+import { afterEach, describe, expect, test, vi } from "vitest";
+import { getDashboardReturnUrl, rememberDashboardReturnUrl } from "../src/lib/query-state";
 import { loginRedirectPath } from "../src/features/account/useAuthedDashboardSession";
 
 const AUTHED_PAGES = [
@@ -21,6 +22,14 @@ describe("authenticated dashboard session guard", () => {
     );
   });
 
+  test("keeps the settings section once on hard loads and client navigation", () => {
+    const path = "/dashboard/settings?tab=integrations";
+    const hash = "#github-app";
+    const redirect = `/login?returnTo=${encodeURIComponent(path + hash)}`;
+    expect(loginRedirectPath(path, hash)).toBe(redirect);
+    expect(loginRedirectPath(path + hash, hash)).toBe(redirect);
+  });
+
   test.each(AUTHED_PAGES)("%s runs the shared guard and never redirects on its own", (page) => {
     const source = pageSource(page);
     expect(source).toContain("useAuthedDashboardSession(");
@@ -33,5 +42,29 @@ describe("authenticated dashboard session guard", () => {
 
   test("a review page does not overwrite the list surface it was opened from", () => {
     expect(pageSource("Dashboard/ScanDetail/index.tsx")).toContain("rememberReturnUrl: false");
+  });
+});
+
+describe("review return navigation", () => {
+  afterEach(() => vi.unstubAllGlobals());
+
+  test("only returns to the current package, registry and organization", () => {
+    const storage = new Map<string, string>();
+    vi.stubGlobal("window", {
+      location: { origin: "https://drydock.test" },
+      sessionStorage: {
+        setItem: (key: string, value: string) => storage.set(key, value),
+        getItem: (key: string) => storage.get(key),
+      },
+    });
+    const path = "/dashboard/packages/@org/example?org=one";
+    rememberDashboardReturnUrl("/dashboard/packages/%40org/example?org=one");
+    expect(getDashboardReturnUrl(path)).toBe(path);
+    expect(getDashboardReturnUrl(null)).toBe("/dashboard");
+    expect(getDashboardReturnUrl("/dashboard/packages/@org/other?org=one")).toBe("/dashboard");
+    expect(getDashboardReturnUrl("/dashboard/packages/@org/example?org=two")).toBe("/dashboard");
+    expect(getDashboardReturnUrl(path + "&ecosystem=vscode")).toBe("/dashboard");
+    rememberDashboardReturnUrl("/dashboard?filter=undecided");
+    expect(getDashboardReturnUrl(path)).toBe("/dashboard?filter=undecided");
   });
 });

@@ -71,23 +71,31 @@ export function AikidoFootnote({
 
 export function AikidoPartnerStrip({
   placement,
+  compact = false,
   class: className,
 }: {
   placement: AikidoPlacement;
+  compact?: boolean;
   class?: string;
 }) {
   return (
-    <section aria-label="Sponsored by Aikido Security" class={cn("flex flex-col gap-4", className)}>
+    <section
+      aria-label="Sponsored by Aikido Security"
+      class={cn("flex flex-col", compact ? "gap-2 md:gap-4" : "gap-4", className)}
+    >
       <SectionLabel as="p">Sponsored by</SectionLabel>
       <a
         href={aikidoUrl(placement)}
         target="_blank"
         rel="noopener"
-        class="group self-center inline-flex flex-col items-center gap-2"
+        class={cn(
+          "group self-center inline-flex items-center gap-2",
+          compact ? "md:min-h-12" : "flex-col",
+        )}
         aria-label="Visit Aikido Security"
       >
         <AikidoMark
-          size="lg"
+          size={compact ? "md" : "lg"}
           class="opacity-80 transition-opacity duration-150 ease-out group-hover:opacity-100"
         />
         <span class="font-mono text-[11px] tracking-[0.05em] text-ink-subtle transition-colors duration-150 ease-out group-hover:text-ink-muted">

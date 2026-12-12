@@ -18,7 +18,7 @@ import { Field } from "../../../components/Field";
 import { Input } from "../../../components/Input";
 import { Select } from "../../../components/Select";
 import { LoadingLine, MonoLabel, Muted } from "../../../components/Typography";
-import { SETTINGS_SECTION, settingsTabHref } from "./settings-links";
+import { SETTINGS_SECTION } from "./settings-links";
 
 export function DependencyReviewSection({
   model,
@@ -76,7 +76,13 @@ export function DependencyReviewSection({
             Dependency review runs through the GitHub App. Install it in the{" "}
             <a
               class="underline text-accent"
-              href={settingsTabHref("integrations", SETTINGS_SECTION.githubApp)}
+              href={`#${SETTINGS_SECTION.githubApp}`}
+              onClick={() => {
+                const card = document
+                  .getElementById(SETTINGS_SECTION.githubApp)
+                  ?.querySelector("details");
+                if (card) card.open = true;
+              }}
             >
               GitHub App section
             </a>{" "}

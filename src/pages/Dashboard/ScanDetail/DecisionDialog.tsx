@@ -7,7 +7,7 @@ import { openNpmAfterDecision, setOpenNpmAfterDecision } from "../../../models/p
 import { showStageCommandPrompt } from "../../../models/stage-command-prompt";
 import { npmStageCommandFor } from "../../../lib/npm-stage-command";
 import { Alert } from "../../../components/Alert";
-import { Badge } from "../../../components/Badge";
+import { Badge, severityTone } from "../../../components/Badge";
 import { Button } from "../../../components/Button";
 import { Dialog } from "../../../components/Dialog";
 import { Field } from "../../../components/Field";
@@ -53,6 +53,8 @@ export function DecisionDialog({
     | "registryVersionStatus"
     | "registryStatusSupersededAt"
     | "decision"
+    | "riskSummary"
+    | "risk"
   >;
   /**
    * Drydock's verdict on this release. It decides which outcome the dialog
@@ -60,7 +62,7 @@ export function DecisionDialog({
    * filled "Record approval".
    */
   verdict?: SignalOrValue<{
-    recommendation: Pick<ReleaseRecommendationCopy, "label" | "tone">;
+    recommendation: Pick<ReleaseRecommendationCopy, "label" | "tone" | "caveat">;
   } | null>;
   /**
    * Set when this review answers a publication alert: the release is already
@@ -114,6 +116,10 @@ export function DecisionDialog({
   };
 
   const recommendation = readSignalProp(verdict)?.recommendation ?? null;
+  // Legacy list rows only have the grade for the whole artifact. A low
+  // release delta must not hide a higher grade for existing findings.
+  const releaseRisk = recommendation ? null : scan.riskSummary?.releaseRisk;
+  const artifactRisk = recommendation ? null : (scan.riskSummary?.artifactRisk ?? scan.risk);
   const advisesRejection = recommendation?.tone === "critical" || recommendation?.tone === "high";
   // A published-pair review and a stage npm has since published both judge a
   // release that is already public.
@@ -155,12 +161,24 @@ export function DecisionDialog({
               }`
       }
     >
-      {subject || recommendation ? (
+      {subject || recommendation || releaseRisk || artifactRisk ? (
         <p class="m-0 flex flex-wrap items-baseline gap-x-2 gap-y-1 text-[13px]">
           {subject ? <span class="font-mono text-ink break-all">{subject}</span> : null}
+          {releaseRisk ? (
+            <Badge tone={severityTone(releaseRisk)}>{releaseRisk} release risk</Badge>
+          ) : null}
+          {artifactRisk && artifactRisk !== releaseRisk ? (
+            <Badge tone={severityTone(artifactRisk)}>{artifactRisk} artifact risk</Badge>
+          ) : null}
           {recommendation ? (
             <span class={verdictTextClass(recommendation.tone)}>
               Drydock: {recommendation.label}
+              {recommendation.caveat ? (
+                <span class={verdictTextClass(recommendation.caveat.tone)}>
+                  {" "}
+                  · {recommendation.caveat.text}
+                </span>
+              ) : null}
             </span>
           ) : null}
         </p>
@@ -176,7 +194,9 @@ export function DecisionDialog({
             ) : null}
           </div>
           {decisionReason ? (
-            <p class="m-0 text-[13px] leading-[1.6] text-ink-muted">{decisionReason}</p>
+            <p class="m-0 text-[13px] leading-[1.6] text-ink-muted [overflow-wrap:anywhere]">
+              {decisionReason}
+            </p>
           ) : null}
         </div>
       ) : null}
@@ -213,9 +233,9 @@ export function DecisionDialog({
         </label>
       ) : null}
 
-      {/* One filled action, chosen by the verdict: the outcome Drydock
-          advises leads, the other stays available as a secondary button. */}
-      <div class="flex flex-wrap items-center gap-2">
+      {/* The queue has a risk grade but no full verdict. Give both choices
+          equal weight when there is no recommendation to justify a default. */}
+      <div class="grid gap-2 sm:flex sm:flex-wrap sm:items-center">
         {advisesRejection ? (
           <>
             <Button variant="danger" onClick={() => submit("no_publish")} disabled={saving}>
@@ -227,7 +247,11 @@ export function DecisionDialog({
           </>
         ) : (
           <>
-            <Button onClick={() => submit("publish")} disabled={saving}>
+            <Button
+              variant={recommendation ? "primary" : "secondary"}
+              onClick={() => submit("publish")}
+              disabled={saving}
+            >
               {approveLabel}
             </Button>
             <Button variant="secondary" onClick={() => submit("no_publish")} disabled={saving}>
@@ -235,7 +259,7 @@ export function DecisionDialog({
             </Button>
           </>
         )}
-        <Button variant="ghost" class="ml-auto" onClick={handleClose} disabled={saving}>
+        <Button variant="ghost" class="sm:ml-auto" onClick={handleClose} disabled={saving}>
           Cancel
         </Button>
       </div>

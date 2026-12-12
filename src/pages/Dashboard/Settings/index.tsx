@@ -78,6 +78,9 @@ export default function SettingsPage() {
   }, [location.query.slack]);
 
   const sessionChecked = useAuthedDashboardSession({
+    returnHash: Object.values(SETTINGS_SECTION).some((id) => window.location.hash === `#${id}`)
+      ? window.location.hash
+      : undefined,
     onReady: async (_session, isCancelled) => {
       await organizations.load();
       if (isCancelled()) return;

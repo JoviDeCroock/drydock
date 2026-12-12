@@ -10,13 +10,16 @@ import {
 import { Badge, type BadgeTone } from "../../../components/Badge";
 import { manifestVersionRange, PackageJsonDiffView } from "../../../components/PackageJsonDiffView";
 import { EmptyLine, SectionLabel } from "../../../components/Typography";
+import { scanDetailPath } from "../../../lib/scan-detail-path";
 import type { PersistedSummary } from "./types";
 
 export function PersistedReportSections({
   summary,
+  organizationId,
   manifestUnreadable = false,
 }: {
   summary: PersistedSummary;
+  organizationId: string | null | undefined;
   /**
    * The staged package.json did not parse, so the saved manifest diff is
    * empty for lack of input, not because nothing changed.
@@ -86,6 +89,7 @@ export function PersistedReportSections({
         <ReportSection title="Gate continuity">
           <GateContinuityView
             continuity={gateContinuity}
+            organizationId={organizationId}
             boundToRegistry={artifactIntegrity?.status === "verified"}
           />
         </ReportSection>
@@ -170,9 +174,11 @@ export function gateContinuityPresentation(
 
 function GateContinuityView({
   continuity,
+  organizationId,
   boundToRegistry,
 }: {
   continuity: GateContinuity;
+  organizationId: string | null | undefined;
   boundToRegistry: boolean;
 }) {
   const review = continuity.review;
@@ -205,7 +211,7 @@ function GateContinuityView({
               gate review
             </span>
             <a
-              href={`/dashboard/scans/${encodeURIComponent(review.scanId)}`}
+              href={scanDetailPath(review.scanId, organizationId)}
               class="text-[13px] text-ink underline-offset-2 hover:underline break-all min-w-0"
             >
               {gateLabel || review.scanId}

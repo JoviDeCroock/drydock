@@ -20,6 +20,7 @@ import {
   packageDiffSeo,
   privacyPageSeo,
 } from "../src/lib/seo";
+import { SETTINGS_SECTION } from "../src/pages/Dashboard/Settings/settings-links";
 import { SITE_URL } from "../src/lib/seo-metadata";
 
 const PUBLIC_ARTICLE_PATHS = [
@@ -151,6 +152,39 @@ describe("public route parity", () => {
     expect(unrouted).toEqual([]);
   });
 
+  it("links public pages to real routes, static files and section ids", async () => {
+    const pages = new Map<string, string>();
+    for (const path of ["/", ...ADDITIONAL_PRERENDER_ROUTES]) {
+      if (!isPrerenderedRoute(path) || path === "/reports") continue;
+      locationStub(path);
+      pages.set(path, (await prerender({ url: path })).html);
+    }
+    const invalid: string[] = [];
+    for (const [path, html] of pages) {
+      for (const [, attrs, href] of html.matchAll(/<a\b([^>]*?\bhref="([^"]*)"[^>]*)>/g)) {
+        const target = new URL(href.replaceAll("&amp;", "&"), SITE_URL + path);
+        if (target.origin !== SITE_URL) continue;
+        const { pathname, hash } = target;
+        if (
+          /\.\w+$/.test(pathname) &&
+          existsSync(new URL("../public" + pathname, import.meta.url))
+        ) {
+          if (!/\bdownload\b|target="_blank"/.test(attrs))
+            invalid.push(path + " intercepts " + href);
+          continue;
+        }
+        const id = decodeURIComponent(hash.slice(1));
+        const hasSection =
+          pathname === "/dashboard/settings"
+            ? target.searchParams.get("tab") === "integrations" &&
+              Object.values(SETTINGS_SECTION).some((section) => section === id)
+            : pages.get(pathname)?.includes('id="' + id + '"');
+        if (!hasRoute(pathname) || (hash && !hasSection)) invalid.push(path + " → " + href);
+      }
+    }
+    expect(invalid).toEqual([]);
+  });
+
   it("makes the agent guide readable and linkable before JavaScript runs", async () => {
     locationStub("/agents");
     const result = await prerender({ url: "/agents" });
@@ -268,7 +302,7 @@ describe("page SEO metadata", () => {
       title: "Drydock Package Review: See what changed in the package your users will install",
     });
     expect(homePageSeo.description).toBe(
-      "Compare the files, scripts and dependencies in two releases. Inspect your own package before publishing or check a dependency before upgrading.",
+      "Spot new install scripts and dependencies before you publish or upgrade.",
     );
   });
 

@@ -20,12 +20,21 @@ const toneDisc: Record<AlertTone, string> = {
   ok: "bg-ok",
 };
 
+const inlineBorder: Record<AlertTone, string> = {
+  critical: "border-danger",
+  warn: "border-warn",
+  info: "border-info",
+  ok: "border-ok",
+};
+
 export function Alert({
   tone = "info",
+  inline = false,
   class: className,
   children,
 }: {
   tone?: AlertTone;
+  inline?: boolean;
   class?: string;
   children: ComponentChildren;
 }) {
@@ -34,16 +43,20 @@ export function Alert({
     <div
       role={role}
       class={cn(
-        "flex items-start gap-2.5 px-3.5 py-3 rounded-md border text-[13px]",
-        toneStyles[tone],
+        "flex items-start gap-2.5 text-[13px]",
+        inline
+          ? cn("pl-3 border-l-2", inlineBorder[tone])
+          : cn("px-3.5 py-3 rounded-md border", toneStyles[tone]),
         className,
       )}
     >
-      <span
-        class={cn("w-4 h-4 rounded-full shrink-0 mt-0.5 opacity-90", toneDisc[tone])}
-        aria-hidden
-      />
-      <div class="text-ink flex-1">{children}</div>
+      {inline ? null : (
+        <span
+          class={cn("w-4 h-4 rounded-full shrink-0 mt-0.5 opacity-90", toneDisc[tone])}
+          aria-hidden
+        />
+      )}
+      <div class="text-ink flex-1 min-w-0">{children}</div>
     </div>
   );
 }

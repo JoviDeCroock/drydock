@@ -4,7 +4,7 @@ import { getReleaseRecommendation } from "../src/pages/Dashboard/recommendation"
 describe("scan detail recommendation", () => {
   test("blocks when release risk is high even without deterministic release findings", () => {
     expect(getReleaseRecommendation("high", "high", 0)).toMatchObject({
-      label: "block manual approval",
+      label: "do not approve on npm yet",
       tone: "high",
     });
   });
@@ -106,7 +106,7 @@ describe("scan detail recommendation", () => {
     });
     // Findings on a first release are still graded: a block stays a block.
     expect(getReleaseRecommendation("high", "high", 1, { firstRelease: true }).label).toBe(
-      "block manual approval",
+      "do not approve on npm yet",
     );
   });
 });

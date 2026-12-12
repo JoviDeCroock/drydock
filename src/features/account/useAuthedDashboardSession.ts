@@ -6,8 +6,10 @@ import { rememberDashboardReturnUrl } from "../../lib/query-state";
 import { sessionModel, type AuthSession } from "../../models/auth";
 
 /** Where an unauthenticated visit to `url` is sent, so signing in returns there. */
-export function loginRedirectPath(url: string): string {
-  return `/login?returnTo=${encodeURIComponent(url)}`;
+export function loginRedirectPath(url: string, hash = ""): string {
+  // preact-iso includes the fragment on a link click but omits it on a hard load.
+  const target = url.includes("#") ? url : url + hash;
+  return `/login?returnTo=${encodeURIComponent(target)}`;
 }
 
 /**
@@ -24,11 +26,13 @@ export function loginRedirectPath(url: string): string {
 export function useAuthedDashboardSession({
   onReady,
   rememberReturnUrl = true,
+  returnHash,
 }: {
   onReady?: (session: AuthSession, isCancelled: () => boolean) => void | Promise<void>;
   // The list surfaces remember themselves as the review's back link; a detail
   // page must not, or its own URL would become the place "back" leads.
   rememberReturnUrl?: boolean;
+  returnHash?: string;
 }): ReadonlySignal<boolean> {
   const location = useLocation();
   const sessionChecked = useSignal(false);
@@ -42,7 +46,7 @@ export function useAuthedDashboardSession({
       const session = await sessionModel.load();
       if (isCancelled()) return;
       if (!session) {
-        location.route(loginRedirectPath(location.url), true);
+        location.route(loginRedirectPath(location.url, returnHash), true);
         return;
       }
       sessionChecked.value = true;

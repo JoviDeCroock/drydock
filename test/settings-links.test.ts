@@ -1,8 +1,13 @@
+import { readFileSync } from "node:fs";
 import { describe, expect, test, vi } from "vitest";
 import { h, type VNode } from "preact";
 import prerender from "preact-iso/prerender";
+import { ReleaseTargetForm } from "../src/pages/Dashboard/Settings/ReleaseTargetForm";
+import { ReleaseTargetsModel } from "../src/models/release-targets";
+import type { PublicGithubAppInstallation } from "../src/models/github-app";
 import { SettingsNav } from "../src/pages/Dashboard/Settings/SettingsNav";
 import {
+  OPERATOR_SETUP_DOCS,
   SETTINGS_SECTION,
   scrollToSettingsSection,
   settingsTabHref,
@@ -50,5 +55,30 @@ describe("settings section scroll", () => {
     expect(scrollToSettingsSection("#", { getElementById })).toBe(false);
     expect(scrollToSettingsSection("#%E0%A4%A", { getElementById })).toBe(false);
     expect(scrollToSettingsSection("#npm-access", { getElementById })).toBe(false);
+  });
+});
+
+describe("integration setup links", () => {
+  test("operator links use existing self-hosting headings", () => {
+    const guide = readFileSync(new URL("../docs/self-hosting.md", import.meta.url), "utf8");
+    const headings = [...guide.matchAll(/^### (.+)$/gm)].map(
+      ([, title]) => "#" + title.trim().toLowerCase().replaceAll(" ", "-"),
+    );
+    for (const link of Object.values(OPERATOR_SETUP_DOCS)) {
+      expect(headings).toContain(new URL(link).hash);
+    }
+  });
+
+  test("the manual target's empty picker links to the selected installation", async () => {
+    const targets = new ReleaseTargetsModel();
+    targets.formInstallationRowId.value = "selected";
+    const activeInstallations = [
+      { id: "first", installationId: "1", accountLogin: "person", accountType: "User" },
+      { id: "selected", installationId: "2", accountLogin: "team", accountType: "Organization" },
+    ] as PublicGithubAppInstallation[];
+    const { html } = await prerender(
+      h(ReleaseTargetForm, { targets, activeInstallations }) as VNode,
+    );
+    expect(html).toContain('href="https://github.com/organizations/team/settings/installations/2"');
   });
 });

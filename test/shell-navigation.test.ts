@@ -68,9 +68,15 @@ describe("signed-in header", () => {
       h(LocationProvider, null, h(AppHeaderActions, { current: "reviews" })),
     );
 
-    // "Account settings" sits inside the closed user menu, which follows.
+    // The account menu includes a phone-only copy when header feedback is hidden.
     // Dependencies needs an organization the rollout flag covers.
-    expect(linkLabels(html)).toEqual(["Reviews", "Settings", "Feedback", "Account settings"]);
+    expect(linkLabels(html)).toEqual([
+      "Reviews",
+      "Settings",
+      "Feedback",
+      "Account settings",
+      "Feedback",
+    ]);
     expect(html.indexOf("</nav>")).toBeLessThan(html.indexOf(">Feedback</a>"));
     expect(html.indexOf(">Feedback</a>")).toBeLessThan(html.indexOf("Account menu for"));
   });

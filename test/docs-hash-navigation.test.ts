@@ -1,5 +1,5 @@
 import { describe, expect, test, vi } from "vitest";
-import { docsHashTargetId, scrollToDocsHash } from "../src/pages/Docs/hash-navigation";
+import { docsHashTargetId, scrollToDocsHash } from "../src/features/public-content/hash-navigation";
 
 describe("docs hash navigation", () => {
   test("decodes a valid docs target", () => {

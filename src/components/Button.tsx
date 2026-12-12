@@ -7,7 +7,7 @@ import { cn } from "./cn";
 import type { DistributiveOmit } from "./element-props";
 import { readSignalProp, type SignalOrValue } from "./signal-props";
 
-export type ButtonVariant = "primary" | "secondary" | "ghost" | "danger";
+export type ButtonVariant = "primary" | "neutral" | "secondary" | "ghost" | "danger";
 export type ButtonSize = "sm" | "md";
 
 type ButtonBaseProps = {
@@ -25,6 +25,7 @@ const base =
   "inline-flex items-center justify-center gap-1.5 font-medium leading-none rounded-md border border-transparent transition-colors duration-150 ease-out cursor-pointer disabled:cursor-not-allowed disabled:opacity-50";
 
 const variantStyles: Record<ButtonVariant, string> = {
+  neutral: "bg-ink text-bg hover:opacity-85",
   primary: "bg-accent text-accent-on hover:bg-accent-hover",
   secondary: "bg-surface-2 text-ink border-border hover:border-border-strong",
   // A ghost link marked aria-current="page" is the header nav's current
@@ -35,8 +36,8 @@ const variantStyles: Record<ButtonVariant, string> = {
 };
 
 const sizeStyles: Record<ButtonSize, string> = {
-  sm: "px-2.5 py-1.5",
-  md: "px-3.5 py-2",
+  sm: "px-2.5 py-1.5 min-h-8 max-sm:min-h-10",
+  md: "px-4 py-2 min-h-[36px] max-sm:min-h-[42px]",
 };
 
 // White-on-accent (and white-on-danger) requires 13px/500 minimum per

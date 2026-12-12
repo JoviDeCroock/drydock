@@ -1,4 +1,5 @@
-import type { VNode } from "preact";
+import { h, type VNode } from "preact";
+import prerender from "preact-iso/prerender";
 import { describe, expect, test } from "vitest";
 import type { PackageJsonDiff } from "../server/types";
 import { EmptyLine } from "../src/components/Typography";
@@ -23,6 +24,24 @@ describe("PackageJsonDiffView", () => {
     const view = PackageJsonDiffView({ diff: manifest() }) as VNode<{ children: string }>;
     expect(view.type).toBe(EmptyLine);
     expect(view.props.children).toBe("No script, dependency, bin, or entrypoint changes.");
+  });
+
+  test("identifies which dependency links resolve to the latest pair", async () => {
+    const diff = manifest({
+      dependencies: [
+        { key: "one", status: "added", staged: "1.0.0" },
+        { key: "two", status: "modified", previous: "1.0.0", staged: "2.0.0" },
+      ],
+    });
+    const { html } = await prerender(
+      h(PackageJsonDiffView, { diff, linkDependencyDiffs: true }) as VNode,
+    );
+    expect(html).toMatch(
+      /href="\/diff\/one"[^>]+aria-label="Open the latest one package diff in a new tab">view latest diff</,
+    );
+    expect(html).toMatch(
+      /href="\/diff\/two\/1.0.0\/2.0.0"[^>]+aria-label="Open the two package diff in a new tab">view diff</,
+    );
   });
 
   test("keeps the change lists when any manifest field changed", () => {

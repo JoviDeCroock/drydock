@@ -1,4 +1,5 @@
 import { Menu, MenuItem, MenuLabel, MenuLink, MenuSeparator } from "./Menu";
+import { FEEDBACK_MAILTO } from "../lib/contact";
 import { cn } from "./cn";
 
 interface UserMenuProps {
@@ -29,7 +30,7 @@ export function UserMenu({ email, name, onSignOut }: UserMenuProps) {
       align="end"
       triggerAriaLabel={`Account menu for ${label}`}
       triggerClass={cn(
-        "inline-flex items-center justify-center h-8 w-8 rounded-md",
+        "inline-flex items-center justify-center h-8 w-8 max-sm:h-10 max-sm:w-10 rounded-md",
         "text-[11px] font-mono font-medium tracking-[0.04em]",
         "bg-surface border border-border text-ink hover:border-border-strong transition-colors duration-150",
       )}
@@ -40,6 +41,9 @@ export function UserMenu({ email, name, onSignOut }: UserMenuProps) {
       <div class="px-3 pb-1.5 text-[13px] text-ink font-mono [overflow-wrap:anywhere]">{label}</div>
       <MenuSeparator />
       <MenuLink href="/dashboard/account">Account settings</MenuLink>
+      <MenuLink href={FEEDBACK_MAILTO} class="sm:hidden">
+        Feedback
+      </MenuLink>
       <MenuItem onSelect={onSignOut}>Sign out</MenuItem>
     </Menu>
   );

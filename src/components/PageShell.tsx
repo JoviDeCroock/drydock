@@ -8,12 +8,7 @@ import { BrandMark } from "./BrandMark";
 import { LinkButton } from "./Button";
 import { AikidoFootnote } from "./AikidoPartner";
 import { MonoLabel } from "./Typography";
-import { CONTACT_EMAIL, contactMailto } from "../lib/contact";
-
-const FEEDBACK_MAILTO = contactMailto(
-  "Drydock feedback",
-  "Tell us what's broken, confusing, or missing:\n\n",
-);
+import { CONTACT_EMAIL, contactMailto, FEEDBACK_MAILTO } from "../lib/contact";
 
 const SECURITY_MAILTO = contactMailto(
   "Drydock security report",
@@ -53,16 +48,15 @@ export function PageShell({
       <SkipLink />
       {brand ? (
         // A real banner landmark outside <main>, so landmark navigation and
-        // the skip link can bypass the header actions on every route. The
-        // pt-6 here plus main's pt-6 reproduces the former in-main gap-6.
-        <header class={cn("mx-auto w-full px-6 pt-6", maxWidth)}>
-          <div class="flex flex-wrap items-center justify-between gap-3">
+        // the skip link can bypass the header actions on every route.
+        <header class={cn("mx-auto w-full px-6 pt-4 sm:pt-6", maxWidth)}>
+          <div class="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
             <div class="flex items-center gap-2.5">
               <HeaderBrandMark />
             </div>
             {/* Wraps under the brand at phone width instead of pushing the
                 page into a sideways scroll. */}
-            <div class="flex min-w-0 flex-wrap items-center justify-end gap-2">
+            <div class="flex min-w-0 flex-wrap items-center justify-end gap-2 max-sm:has-[nav]:contents">
               {headerActions ?? <HeaderFeedback />}
             </div>
           </div>
@@ -70,7 +64,11 @@ export function PageShell({
       ) : null}
       <main
         id="main-content"
-        class={cn("mx-auto w-full grow px-6 pt-6 pb-16 flex flex-col gap-6", maxWidth, className)}
+        class={cn(
+          "mx-auto w-full grow px-6 pt-4 sm:pt-6 pb-16 flex flex-col gap-6",
+          maxWidth,
+          className,
+        )}
       >
         {centered ? (
           // `my-auto` (not justify-center) so over-tall content never clips off-screen.

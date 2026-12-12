@@ -83,7 +83,9 @@ test("a saved npm comparison keeps owner setup available until dismissed or a re
   await page.reload();
   await expect(prompt).toBeVisible();
   await expect(page.getByRole("button", { name: "Copy stage command" })).toBeVisible();
-  await expect(page.getByRole("button", { name: "Check npm", exact: true })).toBeVisible();
+  await expect(
+    page.getByRole("button", { name: "Check npm for releases", exact: true }),
+  ).toBeVisible();
 
   await page.getByRole("button", { name: "Dismiss", exact: true }).click();
   await expect(prompt).toHaveCount(0);

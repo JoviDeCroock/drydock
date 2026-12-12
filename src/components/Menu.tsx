@@ -20,7 +20,7 @@ interface MenuProps {
 }
 
 const MENU_ICON_TRIGGER_CLASS =
-  "inline-flex items-center justify-center h-7 w-7 rounded-md border border-transparent text-ink-muted hover:bg-surface-2 hover:text-ink transition-colors duration-150";
+  "inline-flex items-center justify-center h-7 w-7 max-sm:h-10 max-sm:w-10 rounded-md border border-transparent text-ink-muted hover:bg-surface-2 hover:text-ink transition-colors duration-150";
 
 export function Menu({
   trigger,
@@ -48,7 +48,9 @@ export function Menu({
   const getEnabledMenuItems = () => {
     const node = rootRef.current;
     if (!node) return [];
-    return Array.from(node.querySelectorAll<HTMLElement>("[data-menu-item]:not([disabled])"));
+    return Array.from(
+      node.querySelectorAll<HTMLElement>("[data-menu-item]:not([disabled])"),
+    ).filter((item) => item.getClientRects().length > 0);
   };
 
   const focusMenuItem = (index: number) => {
@@ -278,7 +280,7 @@ export function MenuItem({
       onClick={onSelect}
       disabled={disabled}
       class={cn(
-        "w-full text-left text-[13px] px-3 py-1.5 cursor-pointer",
+        "w-full text-left text-[13px] px-3 py-1.5 max-sm:py-3 cursor-pointer",
         "hover:bg-surface-2 disabled:cursor-not-allowed disabled:opacity-50 disabled:hover:bg-transparent",
         checked ? "text-accent font-medium" : menuItemToneClass[tone],
         className,
@@ -307,7 +309,7 @@ export function MenuLink({ href, tone = "default", class: className, children }:
       data-menu-item
       role="menuitem"
       class={cn(
-        "block w-full text-left text-[13px] px-3 py-1.5 cursor-pointer no-underline",
+        "block w-full text-left text-[13px] px-3 py-1.5 max-sm:py-3 cursor-pointer no-underline",
         "hover:bg-surface-2",
         tone === "accent" ? "text-accent" : "text-ink",
         className,

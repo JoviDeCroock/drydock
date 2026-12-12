@@ -348,6 +348,7 @@ export function DiffView({
               status, and a colored chip here repeated it one glance away. */}
           <code class="font-mono text-[12px] text-ink-muted break-all">{path}</code>
           <span class="font-mono text-[12px] text-ink-subtle">· {status}</span>
+          {sizeLine ? <span class="font-mono text-[11px] text-ink-subtle">{sizeLine}</span> : null}
           {truncated ? <Badge tone="neutral">truncated</Badge> : null}
           {binary ? <Badge tone="neutral">binary</Badge> : null}
           {contentSkipped ? <Badge tone="neutral">content skipped</Badge> : null}
@@ -370,18 +371,19 @@ export function DiffView({
           />
         ) : null}
       </div>
-      <div class="font-mono text-[11px] text-ink-subtle flex flex-col gap-1">
-        <div class="flex flex-wrap gap-3">
-          {sizeLine ? <span>{sizeLine}</span> : null}
-          {reformatted ? <span>reformatted for review</span> : null}
-          {highlightCapped ? <span>syntax highlighting off (large file)</span> : null}
+      {reformatted || highlightCapped || hashLines.length > 0 ? (
+        <div class="font-mono text-[11px] text-ink-subtle flex flex-col gap-1">
+          <div class="flex flex-wrap gap-3">
+            {reformatted ? <span>reformatted for review</span> : null}
+            {highlightCapped ? <span>syntax highlighting off (large file)</span> : null}
+          </div>
+          {hashLines.map((line) => (
+            <span key={line} class="break-all">
+              {line}
+            </span>
+          ))}
         </div>
-        {hashLines.map((line) => (
-          <span key={line} class="break-all">
-            {line}
-          </span>
-        ))}
-      </div>
+      ) : null}
       <DiffBody
         path={path}
         status={status}

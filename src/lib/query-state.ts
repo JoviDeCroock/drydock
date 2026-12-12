@@ -31,10 +31,29 @@ export function rememberDashboardReturnUrl(url = currentLocationKey()) {
   if (normalized) window.sessionStorage.setItem(DASHBOARD_RETURN_URL_KEY, normalized);
 }
 
-export function getDashboardReturnUrl(): string {
+export function getDashboardReturnUrl(packageHref: string | null): string {
   if (typeof window === "undefined") return "/dashboard";
   const stored = window.sessionStorage.getItem(DASHBOARD_RETURN_URL_KEY);
-  return normalizeDashboardReturnUrl(stored) ?? "/dashboard";
+  const href = normalizeDashboardReturnUrl(stored);
+  if (!href || !isPackageReleasesPath(href)) return href ?? "/dashboard";
+
+  // A review opened from Settings or a shared URL can follow an unrelated
+  // package history in this tab. The asset layer may also spell @ as %40.
+  if (!packageHref) return "/dashboard";
+  const previous = new URL(href, window.location.origin);
+  const current = new URL(packageHref, window.location.origin);
+  try {
+    if (
+      decodeURIComponent(previous.pathname) === decodeURIComponent(current.pathname) &&
+      previous.searchParams.get("org") === current.searchParams.get("org") &&
+      (previous.searchParams.get("ecosystem") || "npm") ===
+        (current.searchParams.get("ecosystem") || "npm")
+    )
+      return packageHref;
+  } catch {
+    // A malformed stored path cannot identify this package.
+  }
+  return "/dashboard";
 }
 
 /** What the back link should call the surface `getDashboardReturnUrl` leads to. */

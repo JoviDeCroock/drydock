@@ -3,6 +3,7 @@
  * commit the GitHub App checked, newest first.
  */
 import type { ComponentChildren } from "preact";
+import { useEffect } from "preact/hooks";
 import { useModel } from "@preact/signals";
 import { formatDateTime } from "../../../lib/format";
 import { AppHeaderActions } from "../../../features/account/AppHeaderActions";
@@ -23,32 +24,51 @@ const SETTINGS_HREF = settingsTabHref("integrations", SETTINGS_SECTION.dependenc
 const GITHUB_APP_HREF = settingsTabHref("integrations", SETTINGS_SECTION.githubApp);
 
 export default function DependencyReviewsPage() {
-  const model = useModel(() => new DependencyReviewsModel({ followReviews: true }));
   const organizations = useModel(OrganizationModel);
   const sessionChecked = useAuthedDashboardSession({
-    // A scan review's back link leads to the scan lists, not here.
     rememberReturnUrl: false,
-    onReady: async (_session, isCancelled) => {
-      await organizations.load();
-      if (isCancelled()) return;
-      await model.load();
-    },
+    onReady: () => organizations.load(),
   });
 
-  const headerActions = (
-    <AppHeaderActions
-      current="dependencies"
-      organizations={organizations}
-      onActivate={async (id) => {
-        if (organizations.activate(id)) await model.load();
-      }}
-      onCreate={async (name) => {
-        if (await organizations.create(name)) await model.load();
-      }}
-    />
+  return (
+    <PageShell
+      headerActions={
+        <AppHeaderActions
+          current="dependencies"
+          organizations={organizations}
+          onActivate={(id) => organizations.activate(id)}
+          onCreate={(name) => organizations.create(name)}
+        />
+      }
+    >
+      {!sessionChecked.value || !organizations.loaded.value ? (
+        <LoadingState title="Loading dependency reviews" detail="confirming organization" />
+      ) : organizations.dependencyReviewAvailable.value ? (
+        <OrganizationReviews key={organizations.active.value?.id} />
+      ) : (
+        <>
+          <h1 class="text-3xl font-semibold tracking-[-0.02em] m-0">Dependency reviews</h1>
+          {organizations.error.value ? (
+            <Alert tone="critical">{organizations.error.value}</Alert>
+          ) : (
+            <EmptyLine>Dependency review is unavailable for this organization.</EmptyLine>
+          )}
+          <LinkButton href="/dashboard" variant="secondary" class="self-start">
+            Back to reviews
+          </LinkButton>
+        </>
+      )}
+    </PageShell>
   );
+}
 
-  const ready = sessionChecked.value && model.loaded.value;
+// Switching organizations also disposes the previous list's polling loop.
+function OrganizationReviews() {
+  const model = useModel(() => new DependencyReviewsModel({ followReviews: true }));
+  useEffect(() => {
+    void model.load();
+  }, []);
+  const ready = model.loaded.value;
   const error = model.error.value;
   const reviews = model.reviews.value;
   const enabled = model.saved.value?.enabled ?? false;
@@ -57,7 +77,7 @@ export default function DependencyReviewsPage() {
   const canManage = model.canManage.value;
 
   return (
-    <PageShell headerActions={headerActions}>
+    <>
       <header class="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between sm:gap-6">
         <div class="flex flex-col gap-2 max-w-[640px]">
           <h1 class="text-3xl font-semibold tracking-[-0.02em] m-0">Dependency reviews</h1>
@@ -116,7 +136,7 @@ export default function DependencyReviewsPage() {
           </EmptyLine>
         </Card>
       )}
-    </PageShell>
+    </>
   );
 }
 

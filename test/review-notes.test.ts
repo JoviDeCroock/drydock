@@ -432,7 +432,7 @@ describe("first release", () => {
         usePersistedRiskSummary: true,
         isWorkflowGate,
       }).recommendation.label;
-    expect(verdictFor("staged")).toBe("block manual approval");
+    expect(verdictFor("staged")).toBe("do not approve on npm yet");
     expect(verdictFor("published")).toBe("investigate published release");
     expect(verdictFor(null, true)).toBe("block this release");
   });

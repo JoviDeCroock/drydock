@@ -246,16 +246,18 @@ export function Requirement({ label, children }: { label: string; children: Comp
 }
 
 export function WorkflowExample({
+  id,
   title,
   defaultOpen = false,
   children,
 }: {
   title: string;
+  id?: string;
   defaultOpen?: boolean;
   children: string;
 }) {
   return (
-    <CodeBlock title={title} lang="yaml" defaultOpen={defaultOpen}>
+    <CodeBlock id={id} title={title} lang="yaml" defaultOpen={defaultOpen}>
       {children}
     </CodeBlock>
   );

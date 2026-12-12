@@ -135,8 +135,7 @@ export function packageDiffOgImageAlt(
 
 export const homePageSeo: PageSeoMetadata = {
   title: "Drydock Package Review: See what changed in the package your users will install",
-  description:
-    "Compare the files, scripts and dependencies in two releases. Inspect your own package before publishing or check a dependency before upgrading.",
+  description: "Spot new install scripts and dependencies before you publish or upgrade.",
   path: "/",
 };
 

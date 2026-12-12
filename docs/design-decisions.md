@@ -46,3 +46,5 @@ Rows are append-only history. Add one when a design rule changes.
 | 2026-10-09 | `Feedback` after navigation, before account controls, everywhere. | A mailto is neither navigation nor account; tab order matches drawn order. |
 | 2026-10-18 | Docs `Pull request comment` imports the repo workflow file. | Serves Dependabot and Renovate; 100-column width plus code-block fold. |
 | 2026-10-24 | That snippet becomes a ~20-line caller of the reusable workflow, shown open. | The 750-line snippet was a chore; the caller fits 71 columns except its pinned `uses:` line. |
+| 2026-12-12 | Compact landing logos, larger phone controls, explicit review links and a collapsible file tree on narrow screens. | The original phone layout placed the selected finding below the first screen and emphasized the decision before its evidence. |
+| 2026-12-12 | Put the sample before sponsor marks, collapse secondary row actions into a menu, and separate the finding shortcut from the decision dialog and dependency checks. | Maintainers can inspect evidence before recording a decision. The quick dialog has no full verdict, so it avoids suggesting approval by default. |

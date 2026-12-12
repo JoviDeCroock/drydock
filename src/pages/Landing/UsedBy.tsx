@@ -12,7 +12,7 @@ const projects = [
     logo: keyvLogo,
     width: 1420,
     height: 540,
-    size: "h-7 md:h-10",
+    size: "h-5 md:h-8",
   },
   {
     name: "Cacheable",
@@ -20,7 +20,7 @@ const projects = [
     logo: cacheableLogo,
     width: 1330,
     height: 730,
-    size: "h-10 md:h-14",
+    size: "h-8 md:h-12",
   },
   {
     name: "Preact",
@@ -28,7 +28,7 @@ const projects = [
     logo: preactLogo,
     width: 1800,
     height: 512,
-    size: "h-7 md:h-10",
+    size: "h-5 md:h-8",
   },
   {
     name: "Apollo",
@@ -36,7 +36,7 @@ const projects = [
     logo: apolloLogo,
     width: 475,
     height: 475,
-    size: "h-10 md:h-14",
+    size: "h-8 md:h-12",
   },
   {
     name: "PostCSS",
@@ -44,22 +44,22 @@ const projects = [
     logo: postcssLogo,
     width: 246,
     height: 78,
-    size: "h-10 md:h-14",
+    size: "h-8 md:h-12",
   },
 ];
 
 export function UsedBy() {
   return (
-    <section aria-label="Projects using Drydock" class="flex flex-col gap-4">
+    <section aria-label="Projects using Drydock" class="flex flex-col gap-2 md:gap-4">
       <SectionLabel as="p">Used by</SectionLabel>
-      <ul class="list-none m-0 p-0 self-center flex flex-wrap items-center justify-center gap-x-6 gap-y-4 md:gap-12">
+      <ul class="list-none m-0 p-0 flex flex-wrap items-center justify-center gap-x-6 gap-y-2 md:flex-nowrap md:justify-evenly md:min-h-12 md:gap-5">
         {projects.map((project) => (
           <li key={project.name}>
             <a
               href={project.href}
               target="_blank"
               rel="noopener noreferrer"
-              class="inline-flex items-center opacity-70 hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 ease-out rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
+              class="flex min-h-10 items-center opacity-70 hover:opacity-100 focus-visible:opacity-100 transition-opacity duration-150 ease-out rounded-sm focus-visible:outline-2 focus-visible:outline-offset-4 focus-visible:outline-accent"
             >
               <img
                 src={project.logo}
@@ -67,7 +67,7 @@ export function UsedBy() {
                 width={project.width}
                 height={project.height}
                 decoding="async"
-                class={`w-auto brightness-0 dark:invert ${project.size}`}
+                class={`w-auto max-w-full object-contain brightness-0 dark:invert ${project.size}`}
               />
             </a>
           </li>

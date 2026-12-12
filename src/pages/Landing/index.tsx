@@ -19,13 +19,13 @@ export default function LandingPage() {
   const authed = useAuthedSession();
 
   return (
-    <PageShell class="gap-12" headerActions={<MarketingHeaderActions authed={authed} />}>
+    <PageShell class="gap-9 md:gap-12" headerActions={<MarketingHeaderActions authed={authed} />}>
       <PageSeo metadata={homePageSeo} />
       <StructuredData />
-      <section class="pt-8 pb-2 md:pt-12 border-t border-border flex flex-col gap-5">
+      <section class="pt-7 md:pt-12 border-t border-border flex flex-col gap-4 md:gap-5">
         <h1
           id="landing-hero-title"
-          class="text-4xl md:text-5xl font-semibold tracking-[-0.03em] leading-[1.05] max-w-[760px] m-0"
+          class="text-[34px] md:text-[50px] text-balance font-semibold tracking-[-0.03em] leading-[1.05] max-w-[760px] m-0"
         >
           See what changed in the package your users will install.
         </h1>
@@ -55,11 +55,12 @@ export default function LandingPage() {
         </div>
       </section>
 
-      <AikidoPartnerStrip placement="landing" />
-
-      <UsedBy />
-
       <ScanPreview />
+
+      <div class="grid gap-5 md:grid-cols-[1fr_3fr] md:gap-10">
+        <AikidoPartnerStrip placement="landing" compact />
+        <UsedBy />
+      </div>
 
       <section aria-label="Live incident diffs" class="flex flex-col gap-3">
         <SectionLabel as="h2">Open a live diff</SectionLabel>
