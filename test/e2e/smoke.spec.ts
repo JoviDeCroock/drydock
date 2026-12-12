@@ -59,7 +59,12 @@ test("guide links reveal the requested workflow and agent prompt after navigatio
   const body = project.locator(":scope > pre");
   await expect(body).toBeVisible();
   expect(await body.evaluate((el) => el.scrollWidth <= el.clientWidth)).toBe(true);
-  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(320);
+  // Desktop scrollbars can reduce the usable width of the 320px viewport.
+  const layout = await page.evaluate(() => ({
+    scrollWidth: document.documentElement.scrollWidth,
+    clientWidth: document.documentElement.clientWidth,
+  }));
+  expect(layout.scrollWidth).toBeLessThanOrEqual(layout.clientWidth);
   const prompt = page.locator('#new-project a[href="/agents/new-project.md"]');
   const [tab] = await Promise.all([page.waitForEvent("popup"), prompt.click()]);
   try {
