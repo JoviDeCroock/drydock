@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useId, useRef } from "preact/hooks";
+import { useLiveSignal } from "@preact/signals/utils";
 import { Button } from "./Button";
 import { CloseButton } from "./CloseButton";
 import { cn } from "./cn";
@@ -51,6 +52,13 @@ export function Dialog({
   const titleId = useId();
   const descriptionId = useId();
   const open = readSignalProp(openProp);
+  // The latest `open` the page rendered. Closing the dialog from the page
+  // (`open` false) also fires the native close event, a task later; that close
+  // was not a dismissal, so it must not call `onClose` a second time.
+  const rendered = useLiveSignal(open);
+  const onNativeClose = () => {
+    if (rendered.peek()) onClose();
+  };
 
   useEffect(() => {
     const node = ref.current;
@@ -85,7 +93,7 @@ export function Dialog({
       ref={ref}
       aria-labelledby={titleId}
       aria-describedby={description ? descriptionId : undefined}
-      onClose={onClose}
+      onClose={onNativeClose}
       onCancel={onCancel}
       onPointerDown={onBackdropPointerDown}
       onClick={onBackdropClick}
