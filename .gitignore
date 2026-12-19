@@ -11,3 +11,6 @@ packages/experiments/build/
 agent-tour-output/
 .claude/scheduled_tasks.lock
 .pnpm-store/
+
+# preact-bombadil run artifacts (bundles, traces, screenshots of the app)
+.bombadil/

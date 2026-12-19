@@ -6,7 +6,10 @@
     "scripts/hooks/guard-protected-paths.mjs",
     "scripts/hooks/post-edit-check.mjs",
     // Wrangler loads these exports as the test Worker's runtime entrypoints.
-    "test/workers/helpers/publisher-setup-workflow-entry.ts"
+    "test/workers/helpers/publisher-setup-workflow-entry.ts",
+    // Property scenarios, run by `pnpm bombadil check|explore <file>`; only
+    // the regression tests beside them are part of the Vitest suite.
+    "test/bombadil/**/*.bombadil.{ts,tsx}"
   ],
   "ignore": [
     // Package fixtures are hostile-evidence samples the fixture builder reads as

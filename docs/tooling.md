@@ -40,11 +40,14 @@ Always spell lint as `pnpm run lint`: bare `pnpm lint` can collide with workspac
 | `pnpm run verify:quick` | Iteration loop scoped to changes vs the `origin/main` merge base (note 3). Not the commit gate. |
 | `pnpm run verify:file` | After editing one or two files: `--file <path...>` (note 4). No knip. |
 | `pnpm run fuzz` | Archive-parser property fuzz (`FUZZ_RUNS=20000`, long timeout). Not in `verify`. |
+| `pnpm run bombadil check <scenario>` | [preact-bombadil](https://github.com/JoviDeCroock/preact-bombadil) property search over a `test/bombadil/` scenario (note 5). Not in `verify`. |
 
 1. Typecheck covers node, workers, e2e, and agent-tour tests, plus the CLI's checked JavaScript. Vitest only strips types, so this is where test files are typechecked.
 2. `scripts/test.mjs` spawns the projects defined in `scripts/lib/vitest-commands.mjs` (shared with `verify`). `pnpm test -- <file>` runs one file; `pnpm test -- --project workers <file>` pins the suite.
 3. `verify:quick`: oxlint and oxfmt on changed files (committed, staged, unstaged, untracked), full typecheck (cannot be scoped), whole-graph knip (removing the last import creates the unused export in another file), `vitest run --changed <merge-base>` for both projects. Skipped checks say so.
 4. `verify:file`: oxlint and oxfmt on exactly those files, full typecheck, `vitest related` for both projects (a test relates to itself; a Markdown file also runs the prose checks). Faster than `verify:quick` when the change set is wide but the edit is narrow.
+5. A scenario (`*.bombadil.ts[x]`) lists what a user, the server or a parent can do next and what must hold after every step; the runner searches for a breaking sequence and shrinks it. Models run in Node; components need `--dom` (jsdom, with `test/bombadil/components/jsdom-shims.ts` for `<dialog>` and popovers) or `explore` for trusted clicks in Chrome.
+   Model scenarios replace `fetch` with requests the scenario answers in any order (`test/bombadil/models/fake-api.ts`); an action must not await one, or the run hangs. `--save` writes a confirmed finding as a `*.regression.test.ts` beside the scenario, which the `node` suite runs. Run artifacts go to the git-ignored `.bombadil/`.
 
 ### Dev, build, deploy
 

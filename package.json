@@ -46,7 +46,8 @@
     "verify": "node scripts/verify.mjs",
     "verify:quick": "node scripts/verify.mjs --quick",
     "verify:file": "node scripts/verify.mjs --file",
-    "drydock": "node cli/bin/drydock.mjs"
+    "drydock": "node cli/bin/drydock.mjs",
+    "bombadil": "preact-bombadil"
   },
   "dependencies": {
     "@better-auth/utils": "0.4.2",
@@ -78,6 +79,8 @@
     "@cloudflare/workers-types": "^5.20260817.1",
     "@modelcontextprotocol/client": "^2.3.1",
     "@playwright/test": "^1.62.1",
+    "@preact-bombadil/cli": "0.1.0",
+    "@preact-bombadil/signals": "0.1.0",
     "@preact/eslint-plugin-signals": "^0.3.0",
     "@preact/preset-vite": "^2.10.6",
     "@shadcn/lint": "0.1.0",
@@ -86,10 +89,12 @@
     "@types/qrcode": "^1.5.6",
     "drizzle-kit": "^0.31.10",
     "fast-check": "^4.9.0",
+    "jsdom": "^31.3.0",
     "knip": "^6.32.2",
     "otpauth": "^9.5.1",
     "oxfmt": "^0.63.0",
     "oxlint": "^1.83.0",
+    "preact-bombadil": "0.1.0",
     "tailwindcss": "^4.3.3",
     "tar": "7.5.22",
     "tar-npm11": "npm:tar@7.5.15",
