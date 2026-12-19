@@ -34,10 +34,20 @@ function Page() {
 
 export default defineComponent({
   render: () => <Page />,
-  actions: ({ screen, click, user }) => ({
-    enroll: click(screen.queryByRole("button", { name: "Enroll" })),
-    escape: () => user.keyboard("{Escape}"),
-  }),
+  // A dialog's close event arrives in a later task than the close itself.
+  settle: () => new Promise((resolve) => setTimeout(resolve)),
+  actions: ({ screen, click, press }) => {
+    const dialog = document.querySelector("dialog");
+    return {
+      enroll: click(screen.queryByRole("button", { name: "Enroll" })),
+      saved: click(screen.queryByRole("button", { name: "I saved them" })),
+      // A trusted key press in Chrome. A second Escape with no user activation
+      // in between closes the dialog even though the page cancels it.
+      escape: press("Escape"),
+      // The same browser-made close, for jsdom, which has no close watcher.
+      browserCloses: dialog?.open === true && (() => dialog.close()),
+    };
+  },
   properties: {
     dialogFollowsPageState({ screen }) {
       const pageOpen = screen.getByRole("status", { name: "Page state" }).textContent === "open";

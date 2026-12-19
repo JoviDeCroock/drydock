@@ -1,5 +1,6 @@
 import type { ComponentChildren } from "preact";
 import { useEffect, useId, useRef } from "preact/hooks";
+import { useSignal } from "@preact/signals";
 import { useLiveSignal } from "@preact/signals/utils";
 import { Button } from "./Button";
 import { CloseButton } from "./CloseButton";
@@ -56,9 +57,16 @@ export function Dialog({
   // (`open` false) also fires the native close event, a task later; that close
   // was not a dismissal, so it must not call `onClose` a second time.
   const rendered = useLiveSignal(open);
+  // Counts closes the browser made on its own. A second Escape without user
+  // activation in between closes the dialog even though `cancel` was prevented,
+  // so a page that keeps it open (the 2FA backup codes) must get it back.
+  const nativeCloses = useSignal(0);
   const onNativeClose = () => {
-    if (rendered.peek()) onClose();
+    if (!rendered.peek()) return;
+    onClose();
+    nativeCloses.value += 1;
   };
+  const resync = nativeCloses.value;
 
   useEffect(() => {
     const node = ref.current;
@@ -68,7 +76,7 @@ export function Dialog({
     } else if (!open && node.open) {
       node.close();
     }
-  }, [open]);
+  }, [open, resync]);
 
   const onCancel = (event: Event) => {
     event.preventDefault();
