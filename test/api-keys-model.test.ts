@@ -97,4 +97,20 @@ describe("ApiKeysModel", () => {
     expect(model.revokingKeyId.value).toBeNull();
     expect(model.busy.value).toBe(false);
   });
+
+  test("does not create a key while the list failed to load", async () => {
+    const fetchMock = stubFetchRoutes({
+      "/api/v1/api-keys": () => jsonResponse({ error: "unavailable" }, 503),
+    });
+
+    const model = new ApiKeysModel();
+    await model.load();
+    expect(model.loadFailed.value).toBe(true);
+    model.draftName.value = "ci";
+
+    expect(await model.create()).toBe(false);
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+    // The load error stays: the empty list is not the organization's.
+    expect(model.error.value).toBe("unavailable");
+  });
 });

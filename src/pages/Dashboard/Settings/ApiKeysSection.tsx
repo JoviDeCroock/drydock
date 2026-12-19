@@ -43,6 +43,8 @@ export function ApiKeysSection({
   const error = apiKeys.error.value;
   const revealed = apiKeys.revealed.value;
   const atLimit = apiKeys.atLimit.value;
+  // Without the list, the limit and the existing keys are unknown.
+  const formLocked = busy || atLimit || apiKeys.loadFailed.value;
   const draftName = apiKeys.draftName.value;
   const draftAccess = apiKeys.draftAccess.value;
   const manageAll = apiKeys.manageAll.value;
@@ -120,7 +122,7 @@ export function ApiKeysSection({
               placeholder="release-ci"
               maxLength={64}
               onInput={(e) => (apiKeys.draftName.value = (e.target as HTMLInputElement).value)}
-              disabled={busy || atLimit}
+              disabled={formLocked}
               autoComplete="off"
               spellcheck={false}
             />
@@ -130,7 +132,7 @@ export function ApiKeysSection({
               id="apiKeyExpiry"
               value={String(apiKeys.draftExpiryDays.value)}
               onChange={(value) => (apiKeys.draftExpiryDays.value = Number(value))}
-              disabled={busy || atLimit}
+              disabled={formLocked}
             >
               {apiKeys.expiryChoices.value.map((days: number) => (
                 <option key={days} value={String(days)}>
@@ -144,7 +146,7 @@ export function ApiKeysSection({
               id="apiKeyAccess"
               value={draftAccess}
               onChange={(value) => (apiKeys.draftAccess.value = value as ApiKeyAccess)}
-              disabled={busy || atLimit}
+              disabled={formLocked}
             >
               {(Object.keys(ACCESS_LABELS) as ApiKeyAccess[]).map((access) => (
                 <option key={access} value={access}>
@@ -156,7 +158,7 @@ export function ApiKeysSection({
           {/* h-[38px] matches the Input control height, like the sibling settings forms. */}
           <Button
             type="submit"
-            disabled={busy || atLimit || !draftName.trim()}
+            disabled={formLocked || !draftName.trim()}
             class="shrink-0 h-[38px]"
           >
             {status === "creating" ? "Creating…" : "Create key"}
