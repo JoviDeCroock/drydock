@@ -1,12 +1,11 @@
-import { choose, defineModel } from "@preact-bombadil/signals";
+import { choose, defineModel, fakeFetch, when, whenSettled } from "@preact-bombadil/signals";
 import {
   activeOrganizationId,
   setActiveOrganizationId,
 } from "../../../src/models/active-organization";
 import { ApiKeysModel, type OrganizationApiKey } from "../../../src/models/api-keys";
-import { fakeFetch } from "./fake-api";
+import { lastSegment, type Org, orgOf, unavailable } from "./org";
 
-type Org = "org-a" | "org-b";
 const DAY = 86_400_000;
 
 function key(id: string, name: string): OrganizationApiKey {
@@ -30,11 +29,12 @@ export default defineModel({
     };
     const tokens = new Map<string, Org>();
     let created = 0;
-    const net = fakeFetch(
-      scope,
-      (url) => (/\/api-keys\/./.test(url) ? "/api-keys/:id" : "/api-keys"),
-      (call) => (call.method === "GET" ? [...server[call.org as Org].values()] : null),
-    );
+    const net = fakeFetch(scope, {
+      lane: (call) =>
+        `${call.method} ${/\/api-keys\/./.test(call.url.pathname) ? "/api-keys/:id" : "/api-keys"}`,
+      // A list answers with the keys the server held when the read was sent.
+      capture: (call) => (call.method === "GET" ? [...server[orgOf(call)].values()] : []),
+    });
     setActiveOrganizationId("org-a");
     const model = new ApiKeysModel();
     // The settings page loads on mount and whenever the organization changes.
@@ -63,29 +63,23 @@ export default defineModel({
       (id) => void model.revoke(id),
     ),
     dismiss: model.revealed.value !== null && (() => model.dismissRevealed()),
-    respond: choose(net.lanes(), (lane) => {
-      const { id, input } = net.oldest(lane);
-      const org = input.org as Org;
-      if (input.method === "GET") {
-        net.api.resolve(id, Response.json({ keys: input.seen, limit: 3, expiryDays: [30, 90] }));
-      } else if (input.method === "POST") {
-        const k = key(`${org.slice(-1)}-n${nextKey()}`, (input.body as { name: string }).name);
+    respond: net.respond(async (call) => {
+      const org = orgOf(call);
+      if (call.method === "GET") {
+        return Response.json({ keys: call.snapshot, limit: 3, expiryDays: [30, 90] });
+      }
+      if (call.method === "POST") {
+        const { name } = (await call.request.clone().json()) as { name: string };
+        const k = key(`${org.slice(-1)}-n${nextKey()}`, name);
         server[org].set(k.id, k);
         const token = `secret-${k.id}`;
         tokens.set(token, org);
-        net.api.resolve(id, Response.json({ key: k, token }));
-      } else {
-        const keyId = decodeURIComponent(input.path.split("/").pop()!);
-        server[org].delete(keyId);
-        net.api.resolve(id, Response.json({ ok: true }));
+        return Response.json({ key: k, token });
       }
+      server[org].delete(lastSegment(call));
+      return Response.json({ ok: true });
     }),
-    fail: choose(net.lanes(), (lane) =>
-      net.api.resolve(
-        net.oldest(lane).id,
-        Response.json({ error: "unavailable" }, { status: 503 }),
-      ),
-    ),
+    fail: net.respond(unavailable),
   }),
   properties: {
     secretShownOnlyInItsOrg({ model, tokens }) {
@@ -105,25 +99,32 @@ export default defineModel({
         `Shows ${foreign.map((k) => k.id)} in ${activeOrganizationId.peek()}`
       );
     },
-    idleOnceSettled({ model, net }) {
-      if (net.api.pending.length) return true;
-      return (
+    idleOnceSettled: whenSettled(
+      ({ net }) => net,
+      ({ model }) =>
         (model.status.peek() === "idle" && model.revokingKeyId.peek() === null) ||
-        `status=${model.status.peek()} revoking=${model.revokingKeyId.peek()} with nothing pending`
-      );
-    },
-    noRevokedKeysOnceSettled({ model, net, server }) {
-      if (net.api.pending.length) return true;
-      const org = activeOrganizationId.peek() as Org;
-      const ghosts = model.keys.peek().filter((k) => !server[org].has(k.id));
-      return ghosts.length === 0 || `Shows deleted ${ghosts.map((k) => k.id)} in ${org}`;
-    },
-    noMissingKeysOnceSettled({ model, net, server }) {
-      if (net.api.pending.length || model.error.peek()) return true;
-      const org = activeOrganizationId.peek() as Org;
-      const shown = new Set(model.keys.peek().map((k) => k.id));
-      const missing = [...server[org].keys()].filter((id) => !shown.has(id));
-      return missing.length === 0 || `Hides existing ${missing} in ${org}`;
-    },
+        `status=${model.status.peek()} revoking=${model.revokingKeyId.peek()} with nothing pending`,
+    ),
+    noRevokedKeysOnceSettled: whenSettled(
+      ({ net }) => net,
+      ({ model, server }) => {
+        const org = activeOrganizationId.peek() as Org;
+        const ghosts = model.keys.peek().filter((k) => !server[org].has(k.id));
+        return ghosts.length === 0 || `Shows deleted ${ghosts.map((k) => k.id)} in ${org}`;
+      },
+    ),
+    // A failed list says so; the check is for a list that claims to be complete.
+    noMissingKeysOnceSettled: whenSettled(
+      ({ net }) => net,
+      when(
+        ({ model }) => !model.error.peek(),
+        ({ model, server }) => {
+          const org = activeOrganizationId.peek() as Org;
+          const shown = new Set(model.keys.peek().map((k) => k.id));
+          const missing = [...server[org].keys()].filter((id) => !shown.has(id));
+          return missing.length === 0 || `Hides existing ${missing} in ${org}`;
+        },
+      ),
+    ),
   },
 });

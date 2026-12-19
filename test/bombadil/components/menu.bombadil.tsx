@@ -26,18 +26,14 @@ export default defineComponent({
       </Menu>
     </div>
   ),
-  // @preact/signals runs useSignalEffect re-runs, which show and hide the
-  // popover, in the next animation frame in browsers. jsdom's act() flushes them.
-  settle: () =>
-    typeof requestAnimationFrame === "function"
-      ? new Promise<void>((resolve) => requestAnimationFrame(() => resolve()))
-      : undefined,
-  actions: ({ screen, click, clickEach, user, setProps, props }) => ({
+  // Items exist only while the menu is open, and most actions close it.
+  weights: { pick: 5 },
+  actions: ({ screen, click, clickEach, press, user, setProps, props }) => ({
     toggle: click(screen.getByRole("button", { name: "Switch organization" })),
     outside: click(screen.getByRole("button", { name: "Outside" })),
     pick: clickEach(ITEMS, (name) => screen.queryByRole("menuitemradio", { name })),
-    escape: () => user.keyboard("{Escape}"),
-    arrowDown: () => user.keyboard("{ArrowDown}"),
+    escape: press("Escape"),
+    arrowDown: press("ArrowDown"),
     enter: () => user.keyboard("{Enter}"),
     setDisabled: choose([!props.disabled], (disabled) => setProps({ disabled })),
     rename: choose(

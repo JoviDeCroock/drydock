@@ -112,11 +112,11 @@ importers:
         specifier: ^1.62.1
         version: 1.62.1
       '@preact-bombadil/cli':
-        specifier: 0.1.0
-        version: 0.1.0(vitest@4.1.12(@types/node@22.20.5)(jsdom@31.3.0(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.5)(yaml@2.9.0)))
+        specifier: 0.2.0
+        version: 0.2.0(vitest@4.1.12(@types/node@22.20.5)(jsdom@31.3.0(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.5)(yaml@2.9.0)))
       '@preact-bombadil/signals':
-        specifier: 0.1.0
-        version: 0.1.0(@preact/signals-core@1.14.4)
+        specifier: 0.2.0
+        version: 0.2.0(@preact/signals-core@1.14.4)
       '@preact/eslint-plugin-signals':
         specifier: ^0.3.0
         version: 0.3.0
@@ -157,8 +157,8 @@ importers:
         specifier: ^1.83.0
         version: 1.83.0
       preact-bombadil:
-        specifier: 0.1.0
-        version: 0.1.0(preact@11.0.0)
+        specifier: 0.2.0
+        version: 0.2.0(preact@11.0.0)
       tailwindcss:
         specifier: ^4.3.3
         version: 4.3.3
@@ -2018,19 +2018,19 @@ packages:
   '@poppinss/exception@1.2.3':
     resolution: {integrity: sha512-dCED+QRChTVatE9ibtoaxc+WkdzOSjYTKi/+uacHWIsfodVfpsueo3+DKpgU5Px8qXjgmXkSvhXvSCz3fnP9lw==}
 
-  '@preact-bombadil/cli@0.1.0':
-    resolution: {integrity: sha512-OWLqpODwKfbe4pBvIaqRLaWl7p97vWAfxhqde4lt6QBFOGmjIspuXsyQqEglHcTM5EygMCcA9Yx9y6653fzMxA==}
+  '@preact-bombadil/cli@0.2.0':
+    resolution: {integrity: sha512-7iOP7N1GiLwKhCGxW4J5kG8/+REpHyPU/pYZUEdZCkbbec76M0zG/z3brFpD9ng6LESxRVIQDSBwvpOyIBOJOQ==}
     hasBin: true
     peerDependencies:
       vitest: ^4.0.0 || ^5.0.0
 
-  '@preact-bombadil/core@0.1.0':
-    resolution: {integrity: sha512-GPf4L7CvYS/iZLkP8Vj4qE8crLupKjbD3gpmaVpeEav/wDuDO7pzO/6AwhsFfvru/CDjgl9gxh5sVkFK/ssTiw==}
+  '@preact-bombadil/core@0.2.0':
+    resolution: {integrity: sha512-iUJi6XRZ19bQICG82hCB+Y7E7oPRhxMdEcDCADcoT9pJTZJ9UyVPon8lKN2ouLoQRozsLglH9jCTSBKKnhWdMQ==}
 
-  '@preact-bombadil/signals@0.1.0':
-    resolution: {integrity: sha512-A9Ygl76JD/yXbnz9LNid03NxEw0E9WnDUE3FvJAoJwnhWELznApvXtV9oYFQp1gYM+hejuli21l5ESz3ly0exw==}
+  '@preact-bombadil/signals@0.2.0':
+    resolution: {integrity: sha512-liehFNE+7u1Jl+Z3XOI+oUxU2aILKrD0pHXaYbWh9UdUkNGjWMGzWG1cOenHQPENKnBTlqu782+BGBYWGVq2Rg==}
     peerDependencies:
-      '@preact/signals-core': ^1.14.5
+      '@preact/signals-core': ^1.14.4
 
   '@preact/eslint-plugin-signals@0.3.0':
     resolution: {integrity: sha512-T7FkPg2WmgkNcKYiML/HMuiujMOZh1QDU3OY7wZvs0zuWm4kxwizh8LW6gzUYZSkwetvnvjRzJAMWc9Y/1DgNw==}
@@ -4022,8 +4022,8 @@ packages:
     resolution: {integrity: sha512-YUbWYCgErwnMAVkjUnYa+KlMBzGpHwiIt/DE7f0G33AuX2LH9UcTk6KgWxd3zRU+pN3u/C+Xl3EnMLM4Hea7Sg==}
     engines: {node: ^10 || ^12 || >=14}
 
-  preact-bombadil@0.1.0:
-    resolution: {integrity: sha512-K+IxT50Kkq4pqGEHDuAwHZGWqwjxJZpQ25N8rmUHtWZQUQvhxjA9YUKJ+khzeDXJmypTCyg2Gp1nrN5w6yJzxw==}
+  preact-bombadil@0.2.0:
+    resolution: {integrity: sha512-55149CB7RO58lGb8Clv5c4vTD8vrkOwdFDMZAxn6ipa8JQKMspu3rbIlljMB1ofpjDpHwkbDNVlu9YoV3TMRrw==}
     peerDependencies:
       preact: ^10.25.0 || ^11.0.0
 
@@ -5950,18 +5950,18 @@ snapshots:
 
   '@poppinss/exception@1.2.3': {}
 
-  '@preact-bombadil/cli@0.1.0(vitest@4.1.12(@types/node@22.20.5)(jsdom@31.3.0(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.5)(yaml@2.9.0)))':
+  '@preact-bombadil/cli@0.2.0(vitest@4.1.12(@types/node@22.20.5)(jsdom@31.3.0(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.5)(yaml@2.9.0)))':
     dependencies:
       '@antithesishq/bombadil': 0.9.0
-      '@preact-bombadil/core': 0.1.0
+      '@preact-bombadil/core': 0.2.0
       esbuild: 0.28.2
       vitest: 4.1.12(@types/node@22.20.5)(jsdom@31.3.0(@noble/hashes@2.3.0))(vite@8.3.5(@types/node@22.20.5)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.5)(yaml@2.9.0))
 
-  '@preact-bombadil/core@0.1.0': {}
+  '@preact-bombadil/core@0.2.0': {}
 
-  '@preact-bombadil/signals@0.1.0(@preact/signals-core@1.14.4)':
+  '@preact-bombadil/signals@0.2.0(@preact/signals-core@1.14.4)':
     dependencies:
-      '@preact-bombadil/core': 0.1.0
+      '@preact-bombadil/core': 0.2.0
       '@preact/signals-core': 1.14.4
 
   '@preact/eslint-plugin-signals@0.3.0': {}
@@ -7787,9 +7787,9 @@ snapshots:
       picocolors: 1.1.1
       source-map-js: 1.2.2
 
-  preact-bombadil@0.1.0(preact@11.0.0):
+  preact-bombadil@0.2.0(preact@11.0.0):
     dependencies:
-      '@preact-bombadil/core': 0.1.0
+      '@preact-bombadil/core': 0.2.0
       '@testing-library/dom': 10.4.2
       '@testing-library/user-event': 14.6.15(@testing-library/dom@10.4.2)
       preact: 11.0.0(preact-render-to-string@6.7.0)

@@ -55,13 +55,9 @@ export default defineComponent({
       [...select.options]
         .filter((o) => !o.disabled && o.value !== select.value)
         .map((o) => o.value);
-    // The test program also loads @cloudflare/workers-types, whose global
-    // `Element` (HTMLRewriter's) shadows the DOM one in user-event's signature.
-    const pick = (select: HTMLSelectElement, value: string) =>
-      user.selectOptions(select as never, value);
     return {
-      pickFrom: choose(enabled(fromSelect), (v) => pick(fromSelect, v)),
-      pickTo: choose(enabled(toSelect), (v) => pick(toSelect, v)),
+      pickFrom: choose(enabled(fromSelect), (v) => user.selectOptions(fromSelect, v)),
+      pickTo: choose(enabled(toSelect), (v) => user.selectOptions(toSelect, v)),
       versionsChange: choose(
         (Object.keys(LISTS) as ListName[]).filter((name) => name !== props.list),
         (list) => setProps({ list }),

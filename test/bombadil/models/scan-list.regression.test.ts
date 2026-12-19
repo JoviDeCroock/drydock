@@ -29,6 +29,10 @@ test("scan-list · a filter change during the first load supersedes it", async (
     [
       ["navigateFilter", "decided"],
       ["respond", "GET /scans"],
+      // The superseding read for the new filter, then the one-row probe its
+      // empty page starts: the check needs a settled list.
+      ["respond", "GET /scans"],
+      ["respond", "GET /scans"],
     ],
     { property: "rowsMatchFilterOnceSettled" },
   );

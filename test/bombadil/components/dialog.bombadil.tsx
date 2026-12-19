@@ -37,13 +37,13 @@ export default defineComponent({
   render: (props) => <Page {...props} />,
   // A dialog's close event arrives in a later task than the click that closed it.
   settle: () => new Promise((resolve) => setTimeout(resolve)),
-  actions: ({ screen, click, user }) => {
+  actions: ({ screen, click, press }) => {
     const dialog = document.querySelector("dialog");
     const isOpen = dialog?.open ?? false;
     return {
       open: click(screen.queryByRole("button", { name: "Open" })),
       dismiss: isOpen && click(screen.queryByRole("button", { name: "Close" })),
-      escape: isOpen && (() => user.keyboard("{Escape}")),
+      escape: isOpen && press("Escape"),
     };
   },
   properties: {

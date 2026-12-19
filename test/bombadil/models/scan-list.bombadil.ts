@@ -1,13 +1,12 @@
-import { choose, defineModel } from "@preact-bombadil/signals";
+import { choose, defineModel, fakeFetch, whenSettled } from "@preact-bombadil/signals";
 import {
   activeOrganizationId,
   setActiveOrganizationId,
 } from "../../../src/models/active-organization";
 import { ScanListModel } from "../../../src/models/scan-list-model";
 import { type ScanListItem, scanMatchesDecisionFilter } from "../../../src/models/scan-api";
-import { fakeFetch } from "./fake-api";
+import { type Org, orgOf, unavailable } from "./org";
 
-type Org = "org-a" | "org-b";
 type Row = { id: string; decision: string | null };
 const PAGE = 2;
 
@@ -50,15 +49,17 @@ export default defineModel({
       "org-a": ["a1", "a2", "a3", "a4", "a5"].map((id) => ({ id, decision: null })),
       "org-b": [{ id: "b1", decision: "publish" }],
     };
-    const route = (url: string) =>
-      url.endsWith("/decision")
+    const route = (path: string) =>
+      path.endsWith("/decision")
         ? "/scans/:id/decision"
-        : /\/scans\/[^?]/.test(url)
+        : /\/scans\/./.test(path)
           ? "/scans/:id"
           : "/scans";
-    const net = fakeFetch(scope, route, (call) =>
-      call.method === "GET" ? page(server[call.org as Org], call.path) : null,
-    );
+    const net = fakeFetch(scope, {
+      lane: (call) => `${call.method} ${route(call.url.pathname)}`,
+      // A list page is computed from the rows the server held when it was sent.
+      capture: (call) => (call.method === "GET" ? page(server[orgOf(call)], call.path) : null),
+    });
     setActiveOrganizationId("org-a");
     const model = new ScanListModel();
     // The dashboard drives the first load after auth.
@@ -102,79 +103,82 @@ export default defineModel({
         : model.scans.value.filter((s) => !s.decision).map((s) => s.id),
       (id) => void model.setDecision(id, "publish", null),
     ),
-    respond: choose(net.lanes(), (lane) => {
-      const { id, input } = net.oldest(lane);
-      const org = input.org as Org;
-      if (input.method === "GET") return net.api.resolve(id, Response.json(input.seen));
-      const scanId = decodeURIComponent(input.path.split("/")[4]!);
-      const row = server[org].find((r) => r.id === scanId);
-      if (!row) return net.api.resolve(id, Response.json({ error: "not found" }, { status: 404 }));
+    respond: net.respond((call) => {
+      if (call.method === "GET") return Response.json(call.snapshot);
+      const scanId = call.url.pathname.split("/")[4]!;
+      const row = server[orgOf(call)].find((r) => r.id === decodeURIComponent(scanId));
+      if (!row) return Response.json({ error: "not found" }, { status: 404 });
       row.decision = "publish";
-      net.api.resolve(id, Response.json({ scan: item(row), riskSummary: null }));
+      return Response.json({ scan: item(row), riskSummary: null });
     }),
-    fail: choose(net.lanes(), (lane) =>
-      net.api.resolve(
-        net.oldest(lane).id,
-        Response.json({ error: "unavailable" }, { status: 503 }),
-      ),
-    ),
+    fail: net.respond(unavailable),
   }),
   properties: {
     noDuplicateRows({ model }) {
       const ids = model.scans.peek().map((s) => s.id);
       return new Set(ids).size === ids.length || `Duplicate rows ${ids.join(",")}`;
     },
-    rowsBelongToActiveOrgOnceSettled({ model, net }) {
-      if (net.api.pending.length) return true;
-      const prefix = activeOrganizationId.peek()!.slice(-1);
-      const foreign = model.scans.peek().filter((s) => !s.id.startsWith(prefix));
-      return (
-        foreign.length === 0 ||
-        `Shows ${foreign.map((s) => s.id)} in ${activeOrganizationId.peek()}`
-      );
-    },
-    rowsMatchFilterOnceSettled({ model, net }) {
-      if (net.api.pending.length) return true;
-      const wrong = model.scans
-        .peek()
-        .filter((s) => !scanMatchesDecisionFilter(s, model.filter.peek()));
-      return (
-        wrong.length === 0 ||
-        `${wrong.map((s) => `${s.id}:${s.decision}`)} under ${model.filter.peek()}`
-      );
-    },
-    decidedRowsStayDecidedOnceSettled({ model, net, server }) {
-      if (net.api.pending.length) return true;
-      const org = activeOrganizationId.peek() as Org;
-      const stale = model.scans
-        .peek()
-        .filter(
-          (s) =>
-            !s.decision &&
-            server[org].find((r) => r.id === s.id)?.decision &&
-            model.filter.peek() === "undecided",
+    rowsBelongToActiveOrgOnceSettled: whenSettled(
+      ({ net }) => net,
+      ({ model }) => {
+        const prefix = activeOrganizationId.peek()!.slice(-1);
+        const foreign = model.scans.peek().filter((s) => !s.id.startsWith(prefix));
+        return (
+          foreign.length === 0 ||
+          `Shows ${foreign.map((s) => s.id)} in ${activeOrganizationId.peek()}`
         );
-      // Only a problem once nothing could still be on its way.
-      return stale.length === 0 || `still undecided: ${stale.map((s) => s.id)}`;
-    },
-    idleOnceSettled({ model, net }) {
-      if (net.api.pending.length) return true;
-      return (
-        (!model.refreshing.peek() &&
-          !model.loadingMore.peek() &&
-          model.decisionStatus.peek() !== "saving") ||
-        `refreshing=${model.refreshing.peek()} loadingMore=${model.loadingMore.peek()} decision=${model.decisionStatus.peek()}`
-      );
-    },
-    hasAnyScanCorrectOnceSettled({ model, net, server }) {
-      if (net.api.pending.length) return true;
-      const any = model.hasAnyScan.peek();
-      if (any === null) return true;
-      const truth = server[activeOrganizationId.peek() as Org].length > 0;
-      return (
-        any === truth ||
-        `hasAnyScan=${any} but server has ${server[activeOrganizationId.peek() as Org].length}`
-      );
-    },
+      },
+    ),
+    rowsMatchFilterOnceSettled: whenSettled(
+      ({ net }) => net,
+      ({ model }) => {
+        const wrong = model.scans
+          .peek()
+          .filter((s) => !scanMatchesDecisionFilter(s, model.filter.peek()));
+        return (
+          wrong.length === 0 ||
+          `${wrong.map((s) => `${s.id}:${s.decision}`)} under ${model.filter.peek()}`
+        );
+      },
+    ),
+    decidedRowsStayDecidedOnceSettled: whenSettled(
+      ({ net }) => net,
+      ({ model, server }) => {
+        const org = activeOrganizationId.peek() as Org;
+        const stale = model.scans
+          .peek()
+          .filter(
+            (s) =>
+              !s.decision &&
+              server[org].find((r) => r.id === s.id)?.decision &&
+              model.filter.peek() === "undecided",
+          );
+        // Only a problem once nothing could still be on its way.
+        return stale.length === 0 || `still undecided: ${stale.map((s) => s.id)}`;
+      },
+    ),
+    idleOnceSettled: whenSettled(
+      ({ net }) => net,
+      ({ model }) => {
+        return (
+          (!model.refreshing.peek() &&
+            !model.loadingMore.peek() &&
+            model.decisionStatus.peek() !== "saving") ||
+          `refreshing=${model.refreshing.peek()} loadingMore=${model.loadingMore.peek()} decision=${model.decisionStatus.peek()}`
+        );
+      },
+    ),
+    hasAnyScanCorrectOnceSettled: whenSettled(
+      ({ net }) => net,
+      ({ model, server }) => {
+        const any = model.hasAnyScan.peek();
+        if (any === null) return true;
+        const truth = server[activeOrganizationId.peek() as Org].length > 0;
+        return (
+          any === truth ||
+          `hasAnyScan=${any} but server has ${server[activeOrganizationId.peek() as Org].length}`
+        );
+      },
+    ),
   },
 });
