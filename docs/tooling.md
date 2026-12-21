@@ -48,6 +48,7 @@ Always spell lint as `pnpm run lint`: bare `pnpm lint` can collide with workspac
 4. `verify:file`: oxlint and oxfmt on exactly those files, full typecheck, `vitest related` for both projects (a test relates to itself; a Markdown file also runs the prose checks). Faster than `verify:quick` when the change set is wide but the edit is narrow.
 5. A scenario (`*.bombadil.ts[x]`) lists what a user, the server or a parent can do next and what must hold after every step; the runner searches for a breaking sequence and shrinks it. Models run in Node; components need `--dom` (jsdom, with `test/bombadil/components/jsdom-shims.ts` for `<dialog>` and popovers) or `explore` for trusted clicks and key presses in Chrome.
    Model scenarios use the library's `fakeFetch`, with lanes such as `GET /scans` so the scenario answers or fails requests in any order; an action must not await one. Checks that need a settled list use `whenSettled`, and `--require-property` fails a search that never ran them. `--save` (with `--title`) adds a confirmed finding to the scenario's `*.regression.test.ts`, which the `node` suite runs; `save --from <run>` keeps an earlier run's finding. Run artifacts go to the git-ignored `.bombadil/`.
+   Code that calls the global timers or `Date` (the toast store, the background poll) runs under `clock(scope, { install: true })`, which the fixture restores on cleanup. Actions advance it, so a scenario never sleeps or depends on Vitest fake timers.
 
 ### Dev, build, deploy
 
