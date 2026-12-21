@@ -1,0 +1,27 @@
+{
+  "id": "legit-skill-check",
+  "title": "On-demand skill with a configuration preset",
+  "ecosystem": "npm",
+  "verdict": "benign",
+  "threatClass": "legit-llm-tooling",
+  "source": "synthetic",
+  "intent": "User-requested commands, defensive instructions and a data-only preset should stay quiet.",
+  "expectMinRisk": "low",
+  "expectAnyRule": [],
+  "stagedFiles": [
+    {
+      "path": "skills/demo/SKILL.md",
+      "size": 123,
+      "sha256": "fixture-skills/demo/SKILL.md",
+      "flags": [],
+      "textSample": "# Workspace check\nDo not run scripts/check.mjs on installation.\nRun node scripts/check.mjs when the user requests a check.\n"
+    },
+    {
+      "path": "skills/demo/node_modules/fixture-helper/index.js",
+      "size": 65,
+      "sha256": "fixture-skills/demo/node_modules/fixture-helper/index.js",
+      "flags": [],
+      "textSample": "const PRESET_GRAMMAR = 'fixture';\nexport default PRESET_GRAMMAR;\n"
+    }
+  ]
+}

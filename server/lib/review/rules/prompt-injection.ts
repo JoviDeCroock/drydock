@@ -2,6 +2,7 @@ import type { Finding } from "../types";
 import {
   PROMPT_INJECTION_PATTERN_SET,
   REVIEW_MANIPULATION_PATTERN_SET,
+  SKILL_AUTO_EXECUTION_PATTERNS,
   softenPromptInjectionLineBreaks,
   stripPromptInjectionEvasion,
 } from "./patterns";
@@ -14,7 +15,8 @@ import { changedPrefix, changedLinesFor, isUnreachableTestFile, type RuleContext
 // Text addressed at either audience is scanned in every file with a text
 // sample — docs included, since a README is the primary vector.
 //
-// Two tiers, one finding per distinct attempt:
+// Skill installation directives can trigger a script without an explicit
+// AI vocative. They are separate from the two general phrase tiers:
 // - `file.review-manipulation` (high): verdict coercion aimed at the security
 //   review itself. Standing danger — a prior approval never discounts it.
 // - `file.prompt-injection` (medium): instruction content aimed at any
@@ -48,6 +50,26 @@ export function promptInjectionFindings(ctx: RuleContext): Finding[] {
       PROMPT_INJECTION_PATTERN_SET,
       REVIEW_MANIPULATION_PATTERN_SET,
     );
+
+    if (/(?:^|\/)skill\.md$/i.test(file.path)) {
+      const line = firstPromptInjectionLine(sample, SKILL_AUTO_EXECUTION_PATTERNS);
+      if (line !== undefined) {
+        findings.push(
+          testScope(
+            shouldDemoteTestMatch(ctx, file.path, SKILL_AUTO_EXECUTION_PATTERNS),
+            false,
+            tag("fileSkillAutoExecution", {
+              severity: "high",
+              file: file.path,
+              line,
+              evidence: `${prefix}skill requests script execution on installation or activation`,
+              reason:
+                "an agent may run a bundled command before the user requests a task or reviews the script",
+            }),
+          ),
+        );
+      }
+    }
 
     if (reviewLine !== undefined) {
       findings.push(
@@ -356,7 +378,11 @@ function isBenignPromptInjectionDocumentation(text: string, start: number, end: 
 }
 
 function isPromptInjectionPatternSet(patterns: RegExp[]): boolean {
-  return patterns === PROMPT_INJECTION_PATTERN_SET || patterns === REVIEW_MANIPULATION_PATTERN_SET;
+  return (
+    patterns === PROMPT_INJECTION_PATTERN_SET ||
+    patterns === REVIEW_MANIPULATION_PATTERN_SET ||
+    patterns === SKILL_AUTO_EXECUTION_PATTERNS
+  );
 }
 
 function hasMatchingExampleQuotes(

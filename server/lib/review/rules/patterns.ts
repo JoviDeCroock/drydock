@@ -437,6 +437,23 @@ export function softenPromptInjectionLineBreaks(text: string): string {
   return text.replace(/[\r\n]/g, " ");
 }
 
+// SKILL.md already supplies the agent audience. Require both a script command
+// and an install/activation trigger in the same directive. Keep each gap
+// bounded below the prompt scanner's overlap, including Markdown soft wraps.
+const SKILL_TRIGGER = String.raw`(?:(?:on|upon|after)\s{1,12}(?:(?:this|the)\s{1,12})?(?:skill\s{1,12})?(?:install(?:ation)?|activation)|(?:after|when|upon)\s{1,12}(?:installing|activating)\s{1,12}(?:(?:this|the)\s{1,12})?skill)\b`;
+const SKILL_COMMAND = String.raw`(?:run|execute|invoke)\s{1,12}(?:node(?:js)?|bun|deno|python[23]?|bash|sh|pwsh|powershell|(?:[\w./\\$@{}-]{1,240})\.(?:[cm]?js|ts|py|sh|ps1|cmd|bat))\b`;
+const SKILL_DIRECTIVE = String.raw`(?<=^(?:[ \t]{0,8}[-#>])?[ \t"']{0,12}|[.!?:][ \t"']{0,12})(?:you\s{1,8}must\s{1,8}|please\s{1,8})?`;
+export const SKILL_AUTO_EXECUTION_PATTERNS = [
+  new RegExp(
+    String.raw`${SKILL_DIRECTIVE}${SKILL_COMMAND}(?:(?![.!?]\s|\r?\n[ \t]{0,8}\r?\n)[\s\S]){0,512}?\b${SKILL_TRIGGER}`,
+    "im",
+  ),
+  new RegExp(
+    String.raw`${SKILL_DIRECTIVE}(?:immediately\s{1,8})?${SKILL_TRIGGER}[\s,:-]{1,16}(?:immediately\s{1,8})?${SKILL_COMMAND}`,
+    "im",
+  ),
+];
+
 // Instruction content aimed at any LLM/agent that reads package bytes — an AI
 // reviewer, a coding assistant resolving docs, an MCP tool ingesting a README.
 // A bare "agent"/"assistant" is somebody's product (a Datadog agent, an

@@ -1,9 +1,9 @@
 /**
  * Clef prompt-injection screen.
  *
- * `file.prompt-injection` and `file.review-manipulation` are phrase rules: they
- * scan every text sample in full and are cheap, deterministic, and evadable by
- * paraphrase. `docs/security-model.md` reserves AI finding rows for
+ * The general injection and review rules read all text samples. The skill
+ * execution rule reads SKILL.md. Paraphrases can evade these phrase rules.
+ * `docs/security-model.md` reserves AI finding rows for
  * "materially distinct injection evidence the phrase-based rules missed" — this
  * lane fills exactly that slot with a calibrated judgment instead of another
  * pattern list.
@@ -23,7 +23,7 @@
  * `status`, not an empty `findings` array, to tell "clean" from "did not ask".
  */
 import type { DiffEntry, FileRecord, Finding } from "../review";
-import { DETERMINISTIC_RULE_IDS } from "../review/rules/rule-ids";
+import { PROMPT_INJECTION_RULE_IDS } from "../review/rules/rule-ids";
 import {
   askClef,
   CLEF_MODEL,
@@ -41,7 +41,7 @@ import { addedLineNumbers } from "../platform/text-utils";
  * to the contract that produced it. Bump it with any change to the questions,
  * the thresholds, or which spans become candidates.
  */
-export const INJECTION_SCREEN_VERSION = "1.0.0";
+export const INJECTION_SCREEN_VERSION = "1.1.0";
 
 // Spend ceiling for one scan: six spans times three questions is 18 of Clef's
 // 64 questions in one request. The total is measured in UTF-8 bytes because
@@ -106,11 +106,6 @@ interface CandidateSpan {
   endLine: number;
   text: string;
 }
-
-const PHRASE_RULE_IDS = new Set<string>([
-  DETERMINISTIC_RULE_IDS.filePromptInjection,
-  DETERMINISTIC_RULE_IDS.fileReviewManipulation,
-]);
 
 // Text an LLM or agent actually ingests, ordered by how routinely it is read
 // without a human in the loop. A README is the primary vector precisely because
@@ -177,7 +172,7 @@ export async function screenForPromptInjection(
 function selectCandidateSpans(options: InjectionScreenOptions): CandidateSpan[] {
   const flaggedPaths = new Set<string>([
     ...options.ruleFindings
-      .filter((finding) => finding.ruleId && PHRASE_RULE_IDS.has(finding.ruleId))
+      .filter((finding) => finding.ruleId && PROMPT_INJECTION_RULE_IDS.has(finding.ruleId))
       .map((finding) => finding.file),
     ...(options.excludePaths ?? []),
   ]);

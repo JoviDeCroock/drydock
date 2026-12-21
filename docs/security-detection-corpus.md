@@ -133,6 +133,7 @@ Current exceptions: `stage.metadata-mismatch`, `stage.tarball-digest-mismatch` (
 | `code.network-access` | deterministic | capability | no |
 | `code.process-execution` | deterministic | weak-lone-capability | no |
 | `code.remote-shell` | deterministic | capability | yes |
+| `code.skill-loader` | deterministic | anchor | yes |
 | `dependency.added` | deterministic | anchor | no |
 | `dependency.major-bump` | deterministic | anchor | no |
 | `dependency.optional-added` | deterministic | anchor | no |
@@ -151,6 +152,7 @@ Current exceptions: `stage.metadata-mismatch`, `stage.tarball-digest-mismatch` (
 | `file.prompt-injection` | deterministic | anchor | no |
 | `file.review-manipulation` | deterministic | anchor | yes |
 | `file.secret-content` | deterministic | anchor | yes |
+| `file.skill-auto-execution` | deterministic | anchor | no |
 | `install-script.gyp-command-substitution` | deterministic | anchor | yes |
 | `install-script.implicit-node-gyp` | deterministic | anchor | yes |
 | `install-script.lifecycle` | deterministic | anchor | yes |
@@ -238,6 +240,7 @@ What each family fires on and leaves quiet, with the pinning fixture: [`detectio
 | Install-root positions are relative only | Absolute paths, `~`, `process.env.INIT_CWD`, `os.homedir()`, `require.resolve`, `module.paths`, unmodeled path functions, and hook-run shell files (`sh link.sh`) are not placed; they still fire when the source names `node_modules`. Read-outside-write-inside hooks also fire; a write into `node_modules/.cache` reads the same as rewriting a neighbour. The finding is a reviewer signal at high, never an automatic rejection. |
 | Behavior chains are regex co-occurrence | Credential + egress in one file escalates without proving flow; only key material is traced. |
 | Key-material trace is lexical and bounded | Ignores shadowing, callbacks, `push`/`join` accumulation, `Object.assign`, image-beacon `src`, `exec` of a variable command, other files; minifier renames break helper resolution; encrypt-then-also-exfiltrate is missed; budget exhaustion → no finding; gives up on JSX and TS generic arrows. |
+| Skill checks cover sampled files in reviewed artifacts | The rules inspect install or activation directives and JavaScript loader signatures. They do not download external helpers, inspect a skill directory on the user's machine, or establish that a command ran. |
 | Agent config is matched by known paths | `file.agent-config` knows Claude Code, Codex, Gemini CLI, Windsurf, Cursor/VS Code/Roo/Kiro MCP, `.mcp.json` and plugin `mcp.json` layouts; other agents' files raise only `file.secret-content` on a recognized secret. Hooks and MCP commands in shipped config are not analyzed as executable; `Cookie:` headers are not read. Shell nesting is not parsed: a curl argument holding escaped quotes inside a JSON-encoded command, or a `$` in a single-quoted JSON payload's token, can hide a later credential. On a scan compared with another baseline, a credential rotated between the two compared releases reads unchanged. Memory is bounded per file: past 256 distinct credentials or 16,384 occurrences, later ones miss grading or masking. |
 | JS credential access reads names, not values | `process.env.CONFIG` holding a secret, `const { env } = process`, and `.npmrc` reads raise nothing; `process.env[key]` loops (`EnvironmentPlugin`) and `spawn(…, { env: { ...process.env } })` are known false positives. |
 | Decode gate is per file | A decode in one module executed from another is missed. |
