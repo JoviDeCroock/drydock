@@ -45,6 +45,13 @@ export function Menu({
   const triggerSignal = useLiveSignal(trigger);
   const triggerContent = useComputed(() => triggerSignal.value(open.value));
 
+  // Disabling an open menu (the org switcher while it is busy) closes it:
+  // otherwise its items stay clickable behind a disabled trigger.
+  const disabledSignal = useLiveSignal(disabled);
+  useSignalEffect(() => {
+    if (disabledSignal.value) open.value = false;
+  });
+
   const getEnabledMenuItems = () => {
     const node = rootRef.current;
     if (!node) return [];

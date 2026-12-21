@@ -55,7 +55,13 @@ export const ApiKeysModel = createModel(() => {
   // Owners and admins see every key; a member only their own.
   const manageAll = signal(true);
   const viewerUserId = signal<string | null>(null);
+  // The list could not be read, so the keys shown and the limit are unknown.
+  // Creating a key then would show it as the organization's only key.
+  const loadFailed = signal(false);
   let loadRequestId = 0;
+  // Keys this page revoked. A list read that left before a revoke finished can
+  // still name the key, including after switching organizations away and back.
+  const revokedKeyIds = new Set<string>();
 
   const busy = computed(() => status.value !== "idle");
   // Matches the server, which counts only the member's own unexpired keys.
@@ -84,6 +90,7 @@ export const ApiKeysModel = createModel(() => {
     revokingKeyId,
     manageAll,
     viewerUserId,
+    loadFailed,
     busy,
     atLimit,
 
@@ -93,18 +100,22 @@ export const ApiKeysModel = createModel(() => {
       this.revealed.value = null;
       this.revokingKeyId.value = null;
       this.loaded.value = false;
+      this.loadFailed.value = false;
       this.error.value = null;
       this.status.value = "loading";
       try {
         const data = await apiFetch<ListResponse>("/api/v1/api-keys");
         if (requestId !== loadRequestId) return;
-        this.keys.value = data.keys;
+        this.keys.value = data.keys.filter((key) => !revokedKeyIds.has(key.id));
         this.manageAll.value = data.manageAll !== false;
         this.viewerUserId.value = data.viewerUserId ?? null;
         this.limit.value = data.limit;
         if (data.expiryDays.length) this.expiryChoices.value = data.expiryDays;
       } catch (err) {
-        if (requestId === loadRequestId) this.error.value = errorMessage(err);
+        if (requestId === loadRequestId) {
+          this.error.value = errorMessage(err);
+          this.loadFailed.value = true;
+        }
       } finally {
         if (requestId === loadRequestId) {
           this.loaded.value = true;
@@ -114,6 +125,8 @@ export const ApiKeysModel = createModel(() => {
     },
 
     async create(): Promise<boolean> {
+      // Keep the load error on screen: the list is not the organization's.
+      if (this.loadFailed.value) return false;
       const name = this.draftName.value.trim();
       if (!name) {
         this.error.value = "Name the key after what will use it.";
@@ -157,7 +170,9 @@ export const ApiKeysModel = createModel(() => {
         await apiFetch<{ ok: boolean }>(`/api/v1/api-keys/${encodeURIComponent(keyId)}`, {
           method: "DELETE",
         });
-        if (requestId !== loadRequestId) return;
+        // Key ids are unique across organizations, so this holds even when the
+        // organization changed while the revoke was in flight.
+        revokedKeyIds.add(keyId);
         this.keys.value = this.keys.value.filter((key) => key.id !== keyId);
       } catch (err) {
         if (requestId === loadRequestId) this.error.value = errorMessage(err);

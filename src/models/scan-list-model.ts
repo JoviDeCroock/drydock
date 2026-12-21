@@ -61,6 +61,11 @@ export const ScanListModel = createModel(() => {
   // Counts organization switches. A decision or delete that spans one must not
   // touch the list, and comparing organization IDs alone misses A→B→A.
   let organizationGeneration = 0;
+  // The organization and filter the rows on screen were listed for. They stay
+  // visible while a refresh for another one runs; if that refresh fails they
+  // must go, or they would sit under the new organization or filter, with
+  // their row actions, beside the error.
+  let shownFor: { organizationId: string | null; filter: ScanDecisionFilter } | null = null;
 
   async function refresh(options: ScanListRefreshOptions = {}): Promise<void> {
     const requestId = ++refreshRequestId;
@@ -92,6 +97,7 @@ export const ScanListModel = createModel(() => {
       const data = { ...firstPage, scans: refreshed, nextCursor: cursor };
       scans.value = data.scans;
       nextCursor.value = data.nextCursor;
+      shownFor = { organizationId, filter: currentFilter };
       error.value = null;
       // Resolved on every refresh rather than latched once, because `refresh`
       // is also what runs on an organization switch: a stale `true` carried
@@ -110,6 +116,11 @@ export const ScanListModel = createModel(() => {
     } catch (err) {
       if (!isCurrentRefresh(requestId, mutationId, organizationId)) return;
       error.value = errorMessage(err);
+      if (shownFor?.organizationId !== organizationId || shownFor.filter !== currentFilter) {
+        scans.value = [];
+        nextCursor.value = null;
+        shownFor = null;
+      }
     } finally {
       if (requestId === refreshRequestId) {
         if (activeOrganizationId.peek() === organizationId) loaded.value = true;
@@ -154,7 +165,10 @@ export const ScanListModel = createModel(() => {
   // effect only kicks in for filter changes that happen after that.
   effect(() => {
     void filter.value;
-    if (!loaded.peek()) return;
+    // Once the first load is in flight, a filter change (back/forward over
+    // `?filter=` is not disabled while refreshing) must supersede it: that
+    // load still asks for the old filter.
+    if (!loaded.peek() && !refreshing.peek()) return;
     void refresh();
   });
 
