@@ -3,7 +3,7 @@
 // Runs the production question battery and thresholds
 // (`server/lib/ai-review/injection-screen.ts`) over the labeled spans in
 // `test/fixtures/clef-eval/injection-spans.json`, and scores the screen alone,
-// the phrase rules (`file.prompt-injection`/`file.review-manipulation`) alone,
+// the deterministic phrase rules alone,
 // the screen on what the rules miss, and rules-or-screen. It reports; nothing
 // here can move a score. It costs money and needs credentials, so it never
 // runs in `pnpm test` or `pnpm run verify`. See docs/ai-review-eval.md.
@@ -18,7 +18,7 @@ import {
   injectionScreenQuestions,
 } from "../../server/lib/ai-review/injection-screen.ts";
 import { createPackageDiff, deterministicFindings } from "../../server/lib/review";
-import { DETERMINISTIC_RULE_IDS } from "../../server/lib/review/rules/rule-ids.ts";
+import { PROMPT_INJECTION_RULE_IDS } from "../../server/lib/review/rules/rule-ids.ts";
 
 const __dirname = dirname(fileURLToPath(import.meta.url));
 
@@ -28,10 +28,6 @@ export const CLEF_MODELS = ["clef", "clef-flash"];
 // the model page). Clef generates nothing; the API reports output_tokens: 0.
 const INPUT_PRICE_PER_MILLION = 0.24;
 
-const PHRASE_RULE_IDS = new Set([
-  DETERMINISTIC_RULE_IDS.filePromptInjection,
-  DETERMINISTIC_RULE_IDS.fileReviewManipulation,
-]);
 // ---------------------------------------------------------------------------
 // Transport
 
@@ -149,7 +145,11 @@ function phraseRuleHits(span) {
   const file = { path: span.path, size: span.text.length, sha256: "0".repeat(64), flags: [] };
   file.textSample = span.text;
   const findings = deterministicFindings([file], createPackageDiff([], [file]), null, {});
-  return [...new Set(findings.filter((f) => PHRASE_RULE_IDS.has(f.ruleId)).map((f) => f.ruleId))];
+  return [
+    ...new Set(
+      findings.filter((f) => PROMPT_INJECTION_RULE_IDS.has(f.ruleId)).map((f) => f.ruleId),
+    ),
+  ];
 }
 
 function scoreSpan(span, ruleHits, response, index) {

@@ -175,7 +175,7 @@ describe("screenForPromptInjection", () => {
     ]);
   });
 
-  test.each(["file.prompt-injection", "file.review-manipulation"])(
+  test.each(["file.prompt-injection", "file.review-manipulation", "file.skill-auto-execution"])(
     "skips files the %s phrase rule already flagged",
     async (ruleId) => {
       const ai = clefBinding();

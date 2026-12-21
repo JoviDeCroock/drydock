@@ -70,6 +70,8 @@ export const DETERMINISTIC_RULES = {
   // that already shipped the same config may be discounted by release memory.
   fileAgentConfig: { id: "file.agent-config", risk: "anchor" },
   filePromptInjection: { id: "file.prompt-injection", risk: "anchor" },
+  fileSkillAutoExecution: { id: "file.skill-auto-execution", risk: "anchor" },
+  codeSkillLoader: { id: "code.skill-loader", risk: "anchor", standingDanger: true },
   fileReviewManipulation: {
     id: "file.review-manipulation",
     risk: "anchor",
@@ -138,6 +140,12 @@ export type DeterministicRuleKey = keyof typeof DETERMINISTIC_RULES;
 export const DETERMINISTIC_RULE_IDS = Object.fromEntries(
   Object.entries(DETERMINISTIC_RULES).map(([key, spec]) => [key, spec.id]),
 ) as { [K in DeterministicRuleKey]: (typeof DETERMINISTIC_RULES)[K]["id"] };
+
+export const PROMPT_INJECTION_RULE_IDS: ReadonlySet<string> = new Set([
+  DETERMINISTIC_RULE_IDS.filePromptInjection,
+  DETERMINISTIC_RULE_IDS.fileSkillAutoExecution,
+  DETERMINISTIC_RULE_IDS.fileReviewManipulation,
+]);
 
 export function deterministicRuleIds(
   predicate: (spec: DeterministicRuleSpec) => boolean,

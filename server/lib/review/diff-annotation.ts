@@ -10,6 +10,7 @@ import {
   PROMPT_INJECTION_PATTERN_SET,
   PYTHON_PATTERN_SET,
   REVIEW_MANIPULATION_PATTERN_SET,
+  SKILL_AUTO_EXECUTION_PATTERNS,
   SHELL_DOWNLOAD_EXECUTE_PATTERN_SET,
 } from "./rules/patterns";
 import { NEWLY_LOADED_EVIDENCE } from "./rules/binaries";
@@ -19,7 +20,7 @@ import {
   normalizeCodeForScanning,
   withNormalizeMemo,
 } from "./rules/normalize";
-import { deterministicRuleIds } from "./rules/rule-ids";
+import { deterministicRuleIds, PROMPT_INJECTION_RULE_IDS } from "./rules/rule-ids";
 import {
   installReachablePaths,
   javascriptReachableFrom,
@@ -444,6 +445,9 @@ function isFindingOnReleaseDelta(
 ): boolean {
   if (diffStatus === "added") return true;
   if (diffStatus !== "modified") return false;
+  // A skill loader can replace the entire encoded program without touching
+  // the VM call. Attribute changes to the helper as a whole.
+  if (finding.ruleId === DETERMINISTIC_RULE_IDS.codeSkillLoader) return true;
   // When line-level evidence is unavailable (no recorded line, binary file, or
   // missing text samples), fall back to the baseline finding set: if the same
   // rule already fired on the same file in the baseline version, the capability
@@ -598,10 +602,7 @@ function isPropagationFinding(finding: { ruleId?: string | null }): boolean {
 }
 
 function isPromptInjectionFinding(finding: { ruleId?: string | null }): boolean {
-  return (
-    finding.ruleId === DETERMINISTIC_RULE_IDS.filePromptInjection ||
-    finding.ruleId === DETERMINISTIC_RULE_IDS.fileReviewManipulation
-  );
+  return PROMPT_INJECTION_RULE_IDS.has(finding.ruleId ?? "");
 }
 
 function patternsForFinding(
@@ -640,6 +641,8 @@ function patternsForFinding(
       // The finding-side set, so line matching agrees with what detection
       // actually flagged (placeholder URL credentials are not secrets).
       return FINDING_SECRET_PATTERNS.map(([pattern]) => pattern);
+    case DETERMINISTIC_RULE_IDS.fileSkillAutoExecution:
+      return SKILL_AUTO_EXECUTION_PATTERNS;
     case DETERMINISTIC_RULE_IDS.filePromptInjection:
       return PROMPT_INJECTION_PATTERN_SET;
     case DETERMINISTIC_RULE_IDS.fileReviewManipulation:

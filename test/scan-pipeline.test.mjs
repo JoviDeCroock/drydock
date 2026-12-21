@@ -722,7 +722,7 @@ describe("scan pipeline baseline selection", () => {
       expect(dbMock.persistScan.mock.calls[0]?.[1].ai.findings).toContainEqual(SCREEN_FINDING);
 
       const [point] = screenPoints(points);
-      expect(point.blobs.slice(4)).toEqual(["complete", "none", "@cf/cloudflare/clef", "1.0.0"]);
+      expect(point.blobs.slice(4)).toEqual(["complete", "none", "@cf/cloudflare/clef", "1.1.0"]);
       expect(point.doubles.slice(1)).toEqual([2, 1, 900]);
     });
 
@@ -746,7 +746,7 @@ describe("scan pipeline baseline selection", () => {
 
       expect(result.aiFindings).toMatchObject({ findings: [], requiresManualReview: false });
       const [point] = screenPoints(points);
-      expect(point.blobs.slice(4)).toEqual(["unavailable", "timeout", "none", "1.0.0"]);
+      expect(point.blobs.slice(4)).toEqual(["unavailable", "timeout", "none", "1.1.0"]);
       expect(point.doubles.slice(1)).toEqual([3, 0, 0]);
     });
 
