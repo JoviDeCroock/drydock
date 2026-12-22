@@ -441,7 +441,7 @@ export function collectionPolicy(policy: CollectionPolicy): CollectionPolicy {
 // for each release. Bump it whenever either would produce something
 // different for the same input; a review stored under another version is
 // collected again and its stored progress discarded (see `job.ts`).
-export const REVIEW_SEMANTICS_VERSION = 3;
+export const REVIEW_SEMANTICS_VERSION = 4;
 
 /**
  * Equal for two policies exactly when collection would classify every bump

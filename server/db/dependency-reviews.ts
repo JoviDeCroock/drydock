@@ -1,10 +1,12 @@
 import { and, desc, eq, exists, gt, inArray, isNull, lt, ne, or, sql } from "drizzle-orm";
 import { alias } from "drizzle-orm/sqlite-core";
 import { bumpIdentityKey, changeKey, changeSource } from "../lib/dependency-review/identity";
+import { normalizeExposure } from "../lib/dependency-review/exposure";
 import { parseDependencyReviewPolicy } from "../lib/dependency-review/policy";
 import { emptyProgress } from "../lib/dependency-review/progress";
 import type {
   DependencyBump,
+  DependencyExposure,
   DependencyReviewConclusion,
   DependencyReviewPolicy,
   ReviewedBump,
@@ -409,6 +411,8 @@ export async function completeDependencyReview(
     bumpCount?: number;
     heldCount?: number;
     coverage: DependencyReviewCoverage;
+    // Left as stored when absent: an approval changes no package.
+    exposure?: DependencyExposure | null;
     approvedByLogin?: string | null;
     // Only overwrite a completed result still on this run: an approval must
     // not land on a review a Re-run has claimed since the click.
@@ -431,6 +435,9 @@ export async function completeDependencyReview(
       bumpsJson: JSON.stringify(input.bumps),
       unreadLockfilesJson: JSON.stringify(input.coverage.unreadLockfiles),
       listingComplete: input.coverage.listingComplete,
+      ...(input.exposure === undefined
+        ? {}
+        : { exposureJson: input.exposure ? JSON.stringify(input.exposure) : null }),
       failureReason: null,
       progressJson: null,
       ...(input.approvedByLogin ? { approvedByLogin: input.approvedByLogin, approvedAt: now } : {}),
@@ -493,12 +500,17 @@ export interface DependencyReviewCoverage {
 export async function readDependencyReviewResult(
   db: AppDb,
   reviewId: string,
-): Promise<{ bumps: ReviewedBump[]; coverage: DependencyReviewCoverage }> {
+): Promise<{
+  bumps: ReviewedBump[];
+  coverage: DependencyReviewCoverage;
+  exposure: DependencyExposure | null;
+}> {
   const [row] = await db
     .select({
       bumpsJson: dependencyReviews.bumpsJson,
       unreadLockfilesJson: dependencyReviews.unreadLockfilesJson,
       listingComplete: dependencyReviews.listingComplete,
+      exposureJson: dependencyReviews.exposureJson,
     })
     .from(dependencyReviews)
     .where(eq(dependencyReviews.id, reviewId))
@@ -513,6 +525,7 @@ export async function readDependencyReviewResult(
         : [],
       listingComplete: row?.listingComplete ?? true,
     },
+    exposure: row?.exposureJson ? normalizeExposure(parseJson(row.exposureJson)) : null,
   };
 }
 

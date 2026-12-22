@@ -101,7 +101,7 @@ export async function publishResult(
   checkRunId: number,
   reviewed: readonly ReviewedBump[],
   conclusion: DependencyReviewConclusion,
-  collected: Pick<CollectedBumps, "unreadLockfiles" | "listingComplete">,
+  collected: Pick<CollectedBumps, "unreadLockfiles" | "listingComplete" | "exposure">,
   approvedBy: string | null,
 ): Promise<boolean> {
   const input = renderInput(context, reviewed, conclusion, collected, approvedBy);
@@ -205,7 +205,7 @@ export function renderInput(
   context: ReviewContext,
   bumps: readonly ReviewedBump[],
   conclusion: DependencyReviewConclusion,
-  collected: Pick<CollectedBumps, "unreadLockfiles" | "listingComplete">,
+  collected: Pick<CollectedBumps, "unreadLockfiles" | "listingComplete" | "exposure">,
   approvedBy: string | null,
 ): RenderDependencyReviewInput {
   return {
@@ -215,6 +215,7 @@ export function renderInput(
     approvedBy,
     unreadLockfiles: collected.unreadLockfiles,
     listingComplete: collected.listingComplete,
+    exposure: collected.exposure,
     diffUrl: bumpDiffUrl(context.env),
   };
 }

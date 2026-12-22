@@ -254,6 +254,7 @@ diffs without the App. The App check can be required for merge.
    - Both surfaces count full and partial comparisons, new packages, re-pins
      and unreviewed updates independently of approval. Split oversized PRs.
      Re-run failed comparisons. Saved views count only stored updates.
+   - **Packages added and removed**: see `dependency-review-sources.md`.
    - Version changes link to their public `/diff` page; new packages, re-pins,
      and private-registry, remote, and unproven bumps get no link. A new
      package whose base came from a non-public source reads "previously from a

@@ -29,6 +29,7 @@ export function parseNpmLock(text: string): LockfileSnapshot {
   }
   const builder = createSnapshotBuilder("npm");
   builder.expectStrongPins();
+  builder.expectInstallScriptMarks();
   const all = packages as Record<string, unknown>;
   const entries = Object.entries(all);
   const bundle = bundledPaths(all);
@@ -39,7 +40,10 @@ export function parseNpmLock(text: string): LockfileSnapshot {
     }
     if (path && !path.includes(NODE_MODULES)) builder.addWorkspace(path);
     const pkg = installedPackage(path, entry, bundle);
-    if (pkg) recordInstalled(builder, pkg, entry);
+    if (pkg) {
+      recordInstalled(builder, pkg, entry);
+      if (ownField(entry, "hasInstallScript") === true) builder.markInstallScript(pkg.name);
+    }
   }
   for (const [importer, entry] of entries) {
     if (importer.includes(NODE_MODULES)) continue;

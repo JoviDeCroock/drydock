@@ -60,6 +60,9 @@ export interface LockfilePackage {
   sources: ReadonlyMap<string, LockfileSource>;
   // Some importer or manifest the lockfile covers declares this name.
   direct: boolean;
+  // The lockfile marks some copy as having an install script. Absent proves
+  // nothing: the PR writes the lockfile, and most formats record no mark.
+  installScript?: true;
 }
 
 export interface LockfileSnapshot {
@@ -90,6 +93,9 @@ export interface LockfileSnapshot {
   // (requirements files, Yarn classic), so a dependency a reviewed release
   // adds may install unseen. Set from the format, never from the content.
   partialTree?: true;
+  // The format marks packages with install scripts, and the parser reads it
+  // (npm). Set from the format, never from the content.
+  recordsInstallScripts?: true;
 }
 
 // Lockfile text is repository data. Above this it is not parsed at all.
@@ -184,6 +190,10 @@ export interface SnapshotBuilder {
     location?: string | null,
   ): void;
   markDirect(name: unknown): void;
+  // Records the lockfile's install-script mark on a package.
+  markInstallScript(name: unknown): void;
+  // Marks the format as one that records them (see `recordsInstallScripts`).
+  expectInstallScriptMarks(): void;
   // Records a directory the lockfile resolves as a project (see `workspaces`).
   addWorkspace(dir: string): void;
   // Marks the format as one that always pins (see `strongPins`).
@@ -253,12 +263,14 @@ function pinKey(hashes: readonly string[] | null, pin: string | null): string {
 export function createSnapshotBuilder(ecosystem: DependencyEcosystem): SnapshotBuilder {
   const packages = new Map<string, MutablePackage>();
   const direct = new Set<string>();
+  const installScripts = new Set<string>();
   const workspaces = new Set<string>();
   let entries = 0;
   let records = 0;
   let complete = true;
   let strongPins = false;
   let partialTree = false;
+  let recordsInstallScripts = false;
   const canonical = (name: unknown) =>
     typeof name === "string" ? CANONICAL_NAME[ecosystem](name) : null;
   const validVersion = (version: unknown): version is string =>
@@ -354,6 +366,13 @@ export function createSnapshotBuilder(ecosystem: DependencyEcosystem): SnapshotB
       const key = canonical(name);
       if (key !== null && direct.size < MAX_SNAPSHOT_ENTRIES) direct.add(key);
     },
+    markInstallScript(name) {
+      const key = canonical(name);
+      if (key !== null && installScripts.size < MAX_SNAPSHOT_ENTRIES) installScripts.add(key);
+    },
+    expectInstallScriptMarks() {
+      recordsInstallScripts = true;
+    },
     expectStrongPins() {
       strongPins = true;
     },
@@ -381,6 +400,7 @@ export function createSnapshotBuilder(ecosystem: DependencyEcosystem): SnapshotB
           versions: new Set(pkg.sources.keys()),
           sources: pkg.sources,
           direct: direct.has(key),
+          ...(installScripts.has(key) ? { installScript: true as const } : {}),
         });
       }
       return {
@@ -390,6 +410,7 @@ export function createSnapshotBuilder(ecosystem: DependencyEcosystem): SnapshotB
         workspaces,
         strongPins,
         ...(partialTree ? { partialTree: true as const } : {}),
+        ...(recordsInstallScripts ? { recordsInstallScripts: true as const } : {}),
       };
     },
   };

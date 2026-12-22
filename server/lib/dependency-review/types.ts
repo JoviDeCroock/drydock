@@ -281,4 +281,32 @@ export interface ReviewedBump {
   approved: boolean;
 }
 
+/**
+ * One package entering or leaving the lockfiles a PR changes. `installScript`
+ * is what the lockfile says, and the PR writes the lockfile: `marked` is its
+ * claim, `unmarked` proves nothing, and `unknown` is a format whose marks
+ * Drydock does not read.
+ */
+export interface ExposurePackage {
+  ecosystem: DependencyEcosystem;
+  name: string;
+  direct: boolean;
+  installScript: "marked" | "unmarked" | "unknown";
+}
+
+export interface ExposureSide {
+  count: number;
+  direct: number;
+  installScripts: number;
+  installScriptsUnknown: number;
+  // Bounded (`MAX_EXPOSURE_NAMES`), marked install scripts first.
+  packages: ExposurePackage[];
+}
+
+/** What a PR adds to and removes from the installed set (see `ExposureTally`). */
+export interface DependencyExposure {
+  added: ExposureSide;
+  removed: ExposureSide;
+}
+
 export type DependencyReviewConclusion = "clear" | "held" | "approved";

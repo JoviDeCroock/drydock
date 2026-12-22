@@ -1,12 +1,17 @@
 import type {
   BumpEvidence,
   DependencyBump,
+  DependencyExposure,
   DependencyReviewConclusion,
+  ExposureSide,
   ReviewedBump,
 } from "./types";
 import { hasUnreadContent } from "./evidence";
 import {
   comparisonSummary,
+  EXPOSURE_SCRIPTS_UNKNOWN_TEXT,
+  exposureCountText,
+  exposureScriptText,
   holdReasonPhrases,
   REPLACES_PRIVATE_TEXT,
   unreadContentText,
@@ -44,6 +49,8 @@ export interface RenderDependencyReviewInput {
   unreadLockfiles: readonly string[];
   // False when GitHub listed only part of the PR's files.
   listingComplete?: boolean;
+  // Packages entering and leaving the lockfiles that were read.
+  exposure?: DependencyExposure | null;
   // False when the check can't show every hold (`listsEveryHold`): no Approve.
   approvable?: boolean;
 }
@@ -125,6 +132,8 @@ export function renderDependencyReviewCheck(input: RenderDependencyReviewInput):
       "",
     );
   }
+  // After the holds and what Approve accepts, which must never be cut for it.
+  if (input.exposure) lines.push(...renderExposure(input.exposure, complete), "");
   if (approved.length > 0) {
     const by = input.approvedBy ? ` by ${code(input.approvedBy, 39)}` : "";
     lines.push(`### Approved${by} (${approved.length})`, "");
@@ -169,6 +178,39 @@ export function renderDependencyReviewCheck(input: RenderDependencyReviewInput):
     title: renderTitle(input.conclusion, held.length, input.bumps.length, clear.length, complete),
     summary: bound(lines),
   };
+}
+
+function renderExposure({ added, removed }: DependencyExposure, complete: boolean): string[] {
+  const lines = ["### Packages added and removed", ""];
+  if (added.count > 0) {
+    lines.push(`- Adds ${exposureCountText(added)}`, ...renderMarkedScripts(added));
+  }
+  if (removed.count > 0) {
+    // Nothing else on the check names a removed package.
+    const names = removed.packages.map((pkg) => code(pkg.name, 214)).join(", ");
+    const more = removed.count - removed.packages.length;
+    lines.push(
+      `- Removes ${exposureCountText(removed)}: ${names}${more > 0 ? `, and ${more} more` : ""}`,
+      ...renderMarkedScripts(removed),
+    );
+  }
+  const notes = [
+    added.installScriptsUnknown + removed.installScriptsUnknown > 0
+      ? EXPOSURE_SCRIPTS_UNKNOWN_TEXT
+      : null,
+    complete ? null : "Counts cover only the lockfiles Drydock read.",
+  ].filter((note) => note !== null);
+  if (notes.length > 0) lines.push("", notes.join(" "));
+  return lines;
+}
+
+function renderMarkedScripts(side: ExposureSide): string[] {
+  const text = exposureScriptText(side);
+  if (!text) return [];
+  const marked = side.packages.filter((pkg) => pkg.installScript === "marked");
+  const more = side.installScripts - marked.length;
+  const names = marked.map((pkg) => code(pkg.name, 214)).join(", ");
+  return [`  - ${text}: ${names}${more > 0 ? `, and ${more} more` : ""}`];
 }
 
 function renderUnread(input: RenderDependencyReviewInput): string | null {

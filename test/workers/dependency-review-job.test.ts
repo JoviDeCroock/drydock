@@ -1819,6 +1819,37 @@ describe("approving held updates", () => {
     expectTokenStaysOnGithub(api);
   });
 
+  test("the packages a PR adds and removes are stored and survive an approval", async () => {
+    const name = uniquePackageName("pkg");
+    const gone = uniquePackageName("gone");
+    const { pr, api, review, input } = await scenario({
+      before: { [name]: "1.0.0", [gone]: "1.0.0" },
+      after: { [name]: "1.0.1" },
+    });
+    await seedNpmDiff({ name, from: "1.0.0", to: "1.0.1", ...INSTALL_SCRIPT });
+    await runDependencyReviewJob(input);
+
+    const stored = (await readReview(review.id)).exposureJson;
+    expect(JSON.parse(stored!)).toMatchObject({
+      added: { count: 0 },
+      removed: { count: 1, packages: [{ name: gone, direct: true }] },
+    });
+    const line = `- Removes 1 package (1 direct): \`${gone}\``;
+    expect(api.lastCheckRunState()).toMatchObject({
+      conclusion: "action_required",
+      output: { summary: expect.stringContaining(line) },
+    });
+
+    pr.permissions.set("maintainer", "write");
+    await runDependencyReviewJob({ ...input, approver: { login: "maintainer", githubId: 3141 } });
+
+    expect((await readReview(review.id)).exposureJson).toBe(stored);
+    expect(api.lastCheckRunState()).toMatchObject({
+      conclusion: "success",
+      output: { summary: expect.stringContaining(line) },
+    });
+  });
+
   test("approving a review cut at the storage limit keeps its real total", async () => {
     const { pr, review, input } = await heldScenario();
     pr.permissions.set("maintainer", "write");

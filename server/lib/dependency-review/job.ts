@@ -283,6 +283,7 @@ async function runReview(
       bumps: collected.bumps,
       unreadLockfiles: collected.unreadLockfiles,
       listingComplete: collected.listingComplete,
+      exposure: collected.exposure,
     });
   }
   const stage = await runReviewStage(
@@ -369,6 +370,7 @@ async function runReview(
       unreadLockfiles: collected.unreadLockfiles,
       listingComplete: collected.listingComplete,
     },
+    exposure: collected.exposure,
     ifRunningOnRun: completedOnRun,
     ifAttempt: attempt,
   });

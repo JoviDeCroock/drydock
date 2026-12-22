@@ -13,6 +13,7 @@ import type {
 import {
   DEFAULT_DEPENDENCY_REVIEW_POLICY,
   MAX_UNREAD_MINIMUM_AGE_DAYS,
+  type DependencyExposure,
   type DependencyReviewPolicy,
   type ReviewedBump,
 } from "../../server/lib/dependency-review/types";
@@ -317,6 +318,7 @@ export const DependencyReviewDetailModel = createModel((reviewId: string) => {
     unreadLockfiles: [],
     listingComplete: true,
   });
+  const exposure = signal<DependencyExposure | null>(null);
   // Whether the check offers Approve, decided by the server's `listsEveryHold`.
   const approvable = signal(false);
   // A later commit of the same pull request has its own review.
@@ -337,6 +339,7 @@ export const DependencyReviewDetailModel = createModel((reviewId: string) => {
         review: DependencyReview;
         bumps: ReviewedBump[];
         coverage: DependencyReviewCoverage;
+        exposure?: DependencyExposure | null;
         approvable?: boolean;
         newerReviewId?: string | null;
       }>(`${BASE}/${encodeURIComponent(reviewId)}`);
@@ -344,6 +347,7 @@ export const DependencyReviewDetailModel = createModel((reviewId: string) => {
       review.value = data.review;
       bumps.value = data.bumps;
       coverage.value = data.coverage;
+      exposure.value = data.exposure ?? null;
       approvable.value = data.approvable === true;
       newerReviewId.value = data.newerReviewId ?? null;
       error.value = null;
@@ -376,6 +380,7 @@ export const DependencyReviewDetailModel = createModel((reviewId: string) => {
     review,
     bumps,
     coverage,
+    exposure,
     approvable,
     newerReviewId,
     inFlight,

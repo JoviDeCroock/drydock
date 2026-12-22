@@ -176,6 +176,8 @@ The public report's closing block states only where the reviewed bytes came from
 
 `/dashboard/dependency-reviews` lists the organization's dependency reviews; `/dashboard/dependency-reviews/:id` shows one, grouped as the check run is (Held, Approved, Not reviewed, New packages, Same version, new pin, Passed with unread changes, Clear). An age hold names what went unread and when it passes, in the reader's local time, or why it holds until approved. The detail page reads `?org=` like scan detail because the check run's details link carries it.
 
+**Packages added and removed** (`src/features/dependency-review/ExposureChange.tsx`) sits between Review coverage and the groups, only when a package name entered or left: one count line per side, then up to 20 names, with `· install script` beside those the lockfile marks. It carries no severity tone, because it holds nothing.
+
 A `young-package` hold says why the new package, or the update Drydock could not diff, counts as young (with the time in local time), a `dependency-added` hold why Drydock can't see what the dependency installs, and a new package whose base came from a non-public source reads "previously from a non-public source".
 
 | State | Detail page |
