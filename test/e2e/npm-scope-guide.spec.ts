@@ -14,9 +14,40 @@ test("npm connection card names the exact token permissions", async ({ page }) =
     "Use a granular access token with Read-only access to the packages or scopes you want to review.",
   );
   await expect(guide).toContainText("Set Organizations to No access.");
+  await expect(guide).toContainText(
+    "Create it from an npm account that maintains every package you want reviewed.",
+  );
   await expect(guide.getByRole("link", { name: "Create a token" })).toHaveAttribute(
     "href",
     "https://docs.npmjs.com/creating-and-viewing-access-tokens/",
+  );
+});
+
+// npm lists stages by the token account's maintainer rights, so the account is
+// what decides which packages Drydock can see. It must be stated up front, not
+// folded into connection details, and only for a validated token.
+test("a valid connection names the npm account its token belongs to", async ({ page }) => {
+  await installSettingsMocks(page, false, [], {
+    id: "connection-guide",
+    organizationId: "org-guide",
+    registryUrl: "https://registry.npmjs.org",
+    label: "npm registry",
+    tokenFingerprint: "fingerprint",
+    tokenLast4: "abcd",
+    validationStatus: "valid",
+    capabilitiesJson: { whoami: "release-maintainer" },
+    personalOrganizationConfirmedAt: null,
+    validatedAt: "2026-07-12T00:00:00.000Z",
+    lastUsedAt: null,
+    createdByUserId: "user-guide",
+    createdAt: "2026-07-12T00:00:00.000Z",
+    updatedAt: "2026-07-12T00:00:00.000Z",
+  });
+  await page.goto("/dashboard/settings?tab=integrations");
+  const note = page.getByText(/^Token belongs to npm account/);
+  await expect(note).toBeVisible();
+  await expect(note).toHaveText(
+    "Token belongs to npm account release-maintainer. Drydock sees staged releases only for packages this account maintains on npm.",
   );
 });
 

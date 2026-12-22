@@ -2,7 +2,7 @@
 
 Drydock discovers a candidate held by [npm staged publishing](https://docs.npmjs.com/staged-publishing/), reviews the exact private bytes before anyone can install them, and leaves npm's approve/reject decision entirely with the maintainer. **Authority:** advisory (Drydock neither approves the stage nor blocks a separate manual publication). **Owner:** `server/lib/ecosystems/npm/staged-publishes-discovery.ts`.
 
-Prerequisite: a Drydock organization with a read-scoped npm token connected, so stages are discovered and scanned (in-app guide: `/docs#staged-publishing`). For the enforced alternative see [workflow-gates.md](./workflow-gates.md).
+Prerequisite: a Drydock organization with a read-scoped npm token connected, so stages are discovered and scanned (in-app guide: `/docs#staged-publishing`). npm lists a stage only to its package's maintainers, whatever the token's package selection, so create the token from an account that maintains every reviewed package; Settings names that account once the token validates. For the enforced alternative see [workflow-gates.md](./workflow-gates.md).
 
 ## At a glance
 
