@@ -382,9 +382,9 @@ in `privateScopes` only if the organization owns it on the public registry too
 (otherwise declare its private registry); a new internal package arriving
 from a public source is held once for approval.
 
-Extra bot logins identify trusted automation, such as self-hosted Renovate,
-whose account may lack collaborator permission; human writers need no entry.
-These logins bypass the author and sender permission checks.
+Extra bot logins identify trusted automation, such as self-hosted Renovate
+or a release bot, whose account may lack collaborator permission; human writers
+need no entry. These logins bypass the author and sender permission checks.
 
 The GitHub App needs **Checks: read and write**, **Pull requests: read**, and
 **Contents: read**, and the **Pull request**, **Check run**, and **Check

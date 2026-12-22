@@ -12,7 +12,12 @@ import {
   updateCheckRun,
   type RepositoryRef,
 } from "./github";
-import { DEPENDENCY_REVIEW_CHECK_NAME, SKIP_EXTERNAL_ID_PREFIX } from "./render";
+import {
+  code,
+  DEPENDENCY_REVIEW_CHECK_NAME,
+  SKIP_EXTERNAL_ID_PREFIX,
+  type CheckRunOutput,
+} from "./render";
 
 /**
  * A PR outside the review scope gets a `skipped` run, which GitHub counts as
@@ -75,11 +80,7 @@ export async function postSkippedCheck(
       {
         status: "completed",
         conclusion: "cancelled",
-        output: {
-          title: "Commit is a branch in this repository",
-          summary:
-            "This PR shares its head commit with a branch in this repository, but its author or event sender lacks repository write access. Drydock cannot post a passing skip on a commit another PR may need reviewed.",
-        },
+        output: withheldPassOutput(skip),
       },
       null,
     );
@@ -126,6 +127,26 @@ export async function postSkippedCheck(
     },
     null,
   );
+}
+
+// A release bot's PR lands here on every push, and the setting that gets it
+// reviewed is the way out. Only the author can be listed, and a listed bot's
+// fork PR is still not reviewed, so nothing else gets the hint.
+function withheldPassOutput({
+  authorLogin,
+  fromFork,
+}: NonNullable<DependencyReviewJobInput["skip"]>): CheckRunOutput {
+  if (fromFork === false && authorLogin?.endsWith("[bot]")) {
+    return {
+      title: "Not reviewed: this bot isn't listed in Drydock",
+      summary: `${code(authorLogin, 60)} opened this PR, and Drydock reviews only the bots it knows, so this check can't pass.\n\nIf your organization controls this bot, an owner or admin can add it in Drydock under **Settings → Integrations → Dependency review → Extra bot logins**. Then close and reopen this PR, or push a new commit. Re-run does not start a review.`,
+    };
+  }
+  return {
+    title: "Commit is a branch in this repository",
+    summary:
+      "This PR shares its head commit with a branch in this repository, but its author or event sender lacks repository write access. Drydock cannot post a passing skip on a commit another PR may need reviewed.",
+  };
 }
 
 async function skipMayPass(
