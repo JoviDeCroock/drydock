@@ -1,0 +1,1 @@
+ALTER TABLE `dependency_reviews` ADD `exposure_json` text;

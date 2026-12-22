@@ -121,6 +121,27 @@ release key by PEP 440 equivalence, so a lockfile `1.0.0` reviews release
   re-pin. Proven, it is diffed, linked, and approved as public; unproven, it is
   `unverified-pin`, keyed by its pinned hashes.
 
+## Packages added and removed
+
+The check and the dashboard list the package names that enter and leave the
+changed lockfiles (`server/lib/dependency-review/exposure.ts`). It is
+information only: no policy reads it and it holds nothing.
+
+- The lockfiles are taken together, so a package that moves between two
+  changed ones is neither added nor removed. A version change is not listed. A
+  lockfile the PR leaves alone is not read, so a removed package may still be
+  installed from it.
+- Counts are exact; at most 20 names per side are kept, packages marked with
+  an install script first.
+- Marks come from npm's `hasInstallScript` alone. The PR writes that file, so a
+  mark is the lockfile's claim and a missing one proves nothing. Every other
+  format reads as unknown, and the section says so.
+- When part of the PR went unread, the section says its counts cover only the
+  lockfiles Drydock read.
+- The detail response carries it as `exposure`, `null` when nothing entered or
+  left or the review predates it. It is stored in
+  `dependency_reviews.exposure_json`, so an approval republishes it.
+
 ## Hold wording
 
 The check run and the dashboard word young-package and `dependency-added` holds

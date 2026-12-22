@@ -1,5 +1,6 @@
 import { expect, test, type Page, type Route } from "@playwright/test";
 import type { DependencyReviewCoverage } from "../../server/db/dependency-reviews";
+import type { DependencyExposure } from "../../server/lib/dependency-review/types";
 import type { BumpEvidence, ReviewedBump } from "../../server/lib/dependency-review/types";
 
 const ORG = "org-deps";
@@ -434,6 +435,47 @@ test("complete coverage with no bumps reports no dependency additions or updates
   await expect(page.getByText("All 0 updates are clear.")).toHaveCount(0);
 });
 
+test("a removal-only review lists what the pull request adds and removes", async ({
+  page,
+}, testInfo) => {
+  const errors = watchErrors(page);
+  await installMocks(page, [], {
+    review: () => ({ ...REVIEW, conclusion: "clear", heldCount: 0, bumpCount: 0 }),
+    bumps: () => [],
+    exposure: {
+      added: {
+        count: 0,
+        direct: 0,
+        installScripts: 0,
+        installScriptsUnknown: 0,
+        packages: [],
+      },
+      removed: {
+        count: 22,
+        direct: 1,
+        installScripts: 1,
+        installScriptsUnknown: 0,
+        packages: [
+          { ecosystem: "npm", name: "native-thing", direct: false, installScript: "marked" },
+          { ecosystem: "npm", name: "left-pad", direct: true, installScript: "unmarked" },
+        ],
+      },
+    },
+  });
+  await page.goto(`/dashboard/dependency-reviews/dr_1?org=${ORG}`);
+  await expect(page.getByRole("heading", { name: "Packages added and removed" })).toBeVisible();
+  await expect(
+    page.getByText(
+      "Removes 22 packages (1 direct), 1 marked in the lockfile as running install scripts.",
+    ),
+  ).toBeVisible();
+  await expect(page.getByText("native-thing · install script")).toBeVisible();
+  await expect(page.getByText("and 20 more")).toBeVisible();
+  await expect(page.getByText(/^Adds /)).toHaveCount(0);
+  await page.screenshot({ path: testInfo.outputPath("exposure-change.png"), fullPage: true });
+  expect(errors).toEqual([]);
+});
+
 test("unread-only holds name the files without claiming zero updates are held", async ({
   page,
 }) => {
@@ -605,6 +647,7 @@ async function installMocks(
     review = (): ReviewWire => REVIEW,
     bumps = (): ReviewedBump[] => BUMPS,
     coverage = (): DependencyReviewCoverage => COVERAGE,
+    exposure = null as DependencyExposure | null,
     newerReviewId = null as string | null,
   } = {},
 ) {
@@ -674,6 +717,7 @@ async function installMocks(
         review: current,
         bumps: current.status === "completed" ? bumps() : [],
         coverage: coverage(),
+        exposure,
         approvable: coverage().listingComplete && !newerReviewId,
         newerReviewId,
       });

@@ -766,6 +766,9 @@ export const dependencyReviews = sqliteTable(
     // What the review couldn't see, kept so an approval re-renders the same notices.
     unreadLockfilesJson: text("unread_lockfiles_json").notNull().default("[]"),
     listingComplete: integer("listing_complete", { mode: "boolean" }).notNull().default(true),
+    // DependencyExposure (bounded names). Null when no package entered or left,
+    // and on reviews completed before the column existed.
+    exposureJson: text("exposure_json"),
     // Counts claims. Each pass's writes name the value its claim returned, so a
     // pass that lost its claim can't overwrite a newer pass's progress or result.
     attempt: integer("attempt").notNull().default(0),

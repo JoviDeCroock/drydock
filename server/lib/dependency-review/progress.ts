@@ -1,6 +1,6 @@
 import { isRecord } from "../platform/guards";
 import { bumpIdentityKey } from "./identity";
-import type { BumpEvidence, DependencyBump } from "./types";
+import type { BumpEvidence, DependencyBump, DependencyExposure } from "./types";
 
 /**
  * What the first pass collected for this head, so later passes skip reading
@@ -12,6 +12,7 @@ export interface StoredCollection {
   bumps: DependencyBump[];
   unreadLockfiles: string[];
   listingComplete: boolean;
+  exposure: DependencyExposure | null;
 }
 
 /**

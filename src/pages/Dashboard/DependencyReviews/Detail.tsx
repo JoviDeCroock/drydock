@@ -18,6 +18,7 @@ import { packageDiffPath } from "../../../lib/package-diff-path";
 import { AppHeaderActions } from "../../../features/account/AppHeaderActions";
 import { useAuthedDashboardSession } from "../../../features/account/useAuthedDashboardSession";
 import { usePinnedOrganization } from "../../../features/account/usePinnedOrganization";
+import { ExposureChange } from "../../../features/dependency-review/ExposureChange";
 import {
   DEPENDENCY_REVIEWS_PATH,
   HOLD_REASON_TEXT,
@@ -205,6 +206,7 @@ function ReviewReport({
   const state = reviewState(review);
   const settled = state === "held" || state === "approved" || state === "clear";
   const coverage = model.coverage.value;
+  const exposure = model.exposure.value;
   const partial = !coverage.listingComplete || coverage.unreadLockfiles.length > 0;
   const approvable = model.approvable.value;
   const newerReviewId = model.newerReviewId.value;
@@ -324,6 +326,8 @@ function ReviewReport({
           approvalAcceptsUnread={state === "held" && review.heldCount > 0 && approvable}
         />
       ) : null}
+
+      {settled && exposure ? <ExposureChange exposure={exposure} partial={partial} /> : null}
 
       {/* The clear headline already says there was nothing to review. */}
       {settled && state !== "clear" && bumps.length === 0 && !partial ? (

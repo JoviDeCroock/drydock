@@ -32,8 +32,15 @@ export async function applyApproval(
   if (approver.checkRunId !== undefined && approver.checkRunId !== review.checkRunId) return;
   if (review.conclusion === "approved" && review.approvedByLogin === approver.login) {
     // A retry after the approval was stored but its check update failed.
-    const { bumps, coverage } = await readDependencyReviewResult(db, review.id);
-    await publishResult(context, review.checkRunId, bumps, "approved", coverage, approver.login);
+    const { bumps, coverage, exposure } = await readDependencyReviewResult(db, review.id);
+    await publishResult(
+      context,
+      review.checkRunId,
+      bumps,
+      "approved",
+      { ...coverage, exposure },
+      approver.login,
+    );
     return;
   }
   if (review.conclusion !== "held") return;
@@ -52,10 +59,10 @@ export async function applyApproval(
     log("head_moved");
     return;
   }
-  const { bumps, coverage } = await readDependencyReviewResult(db, review.id);
+  const { bumps, coverage, exposure } = await readDependencyReviewResult(db, review.id);
   const held = bumps.filter(isOpenHold);
   // The run offered no Approve, so this click is forged or stale.
-  if (!listsEveryHold(renderInput(context, bumps, "held", coverage, null))) {
+  if (!listsEveryHold(renderInput(context, bumps, "held", { ...coverage, exposure }, null))) {
     log("too_many_holds");
     return;
   }
@@ -95,7 +102,14 @@ export async function applyApproval(
   });
   // A Re-run claimed the review since the click; it will find the approvals.
   if (!current) return;
-  await publishResult(context, review.checkRunId, approved, conclusion, coverage, approver.login);
+  await publishResult(
+    context,
+    review.checkRunId,
+    approved,
+    conclusion,
+    { ...coverage, exposure },
+    approver.login,
+  );
   recordProductEvent(context.env, {
     name: "dependency_review.approved",
     organizationId: review.organizationId,

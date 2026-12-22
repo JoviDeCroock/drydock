@@ -1,6 +1,7 @@
 import { dependencyChangeKey } from "../../db/dependency-reviews";
 import { isRecord } from "../platform/guards";
 import type { ReviewContext } from "./context";
+import { ExposureTally } from "./exposure";
 import {
   fetchMergeBase,
   listPullRequestFiles,
@@ -31,7 +32,12 @@ import {
   type CustomRegistries,
 } from "./registry-config";
 import { collectionPolicy, type CollectionPolicy } from "./policy";
-import type { DependencyBump, DependencyEcosystem, LockfileKind } from "./types";
+import type {
+  DependencyBump,
+  DependencyEcosystem,
+  DependencyExposure,
+  LockfileKind,
+} from "./types";
 
 const MAX_LOCKFILES = 20;
 const MAX_MANIFESTS = 20;
@@ -67,6 +73,9 @@ export interface CollectedBumps {
   // the per-review or size cap, or a snapshot the parser couldn't finish.
   unreadLockfiles: string[];
   listingComplete: boolean;
+  // Packages entering and leaving the lockfiles that were read; null when
+  // none do.
+  exposure: DependencyExposure | null;
 }
 
 /**
@@ -123,12 +132,13 @@ export async function collectBumps(
   unreadLockfiles.push(...(await changedInstallInputs(context, files)));
   if (lockfiles.length === 0) {
     unreadLockfiles.push(...(await unreadManifests(context, changed, heads, mergeBaseRef)));
-    return { bumps: [], unreadLockfiles, listingComplete: complete };
+    return { bumps: [], unreadLockfiles, listingComplete: complete, exposure: null };
   }
 
   const mergeBase = await mergeBaseRef();
   const registries = new Map<string, Promise<RegistryConfig>>();
   const byChange = new Map<string, DependencyBump>();
+  const exposure = new ExposureTally();
   for (const { file, kind } of lockfiles.slice(0, MAX_LOCKFILES)) {
     const fallback = !lockfileKindForPath(file.filename);
     const beforePath = file.status === "added" ? null : (file.previousFilename ?? file.filename);
@@ -166,6 +176,7 @@ export async function collectBumps(
       unreadLockfiles.push(file.filename);
       continue;
     }
+    exposure.addLockfile(baseSnapshot, headSnapshot);
     // A requirements range (`foo>=1.3`) names no version to diff.
     if (unpinnedRequirementsChanged(baseSnapshot, headSnapshot)) {
       unreadLockfiles.push(file.filename);
@@ -205,7 +216,7 @@ export async function collectBumps(
   const bumps = [...byChange.values()].sort(
     (a, b) => Number(b.direct) - Number(a.direct) || a.name.localeCompare(b.name),
   );
-  return { bumps, unreadLockfiles, listingComplete: complete };
+  return { bumps, unreadLockfiles, listingComplete: complete, exposure: exposure.finish() };
 }
 
 async function readLockfileText(

@@ -3,6 +3,7 @@ import type {
   BumpEvidence,
   BumpVerdict,
   DependencyBump,
+  ExposureSide,
   HoldReason,
   ReviewedBump,
   UnreviewedReason,
@@ -56,6 +57,21 @@ export function comparisonSummary(
     .filter(Boolean)
     .join(" ");
 }
+
+/** `12 packages (1 direct)`, for either side of the exposure change. */
+export function exposureCountText(side: ExposureSide): string {
+  return `${side.count} ${side.count === 1 ? "package" : "packages"} (${side.direct} direct)`;
+}
+
+/** What the lockfile claims, worded as its claim; empty when it marks none. */
+export function exposureScriptText(side: ExposureSide): string {
+  if (side.installScripts === 0) return "";
+  return `${side.installScripts} marked in the lockfile as running install scripts`;
+}
+
+// An unmarked package is not a safe one, so the gap is said, not implied.
+export const EXPOSURE_SCRIPTS_UNKNOWN_TEXT =
+  "Install scripts are read only from npm lockfiles; other lockfiles here don't show them.";
 
 /** The stored bump fields the wording reads. */
 type WordedBump = Pick<
