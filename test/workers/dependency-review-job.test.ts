@@ -565,7 +565,38 @@ describe("dependency review job", () => {
       },
     });
 
-    expect(api.lastCheckRunState()).toMatchObject({ status: "completed", conclusion: "cancelled" });
+    expect(api.lastCheckRunState()).toMatchObject({
+      status: "completed",
+      conclusion: "cancelled",
+      output: { title: "Commit is a branch in this repository" },
+    });
+    expectTokenStaysOnGithub(api);
+  });
+
+  test("an unlisted bot's PR is still cancelled, and names the setting that gets it reviewed", async () => {
+    const seeded = await seedDependencyReviewOrg();
+    const pr = fakePullRequest();
+    const api = stubGithubApi(pr);
+
+    await runDependencyReviewJob({
+      organizationId: seeded.organizationId,
+      skip: {
+        installationRowId: seeded.installation.id,
+        repositoryId: 5151,
+        repositoryFullName: "octo/example",
+        headSha: pr.headSha,
+        fromFork: false,
+        authorLogin: "github-actions[bot]",
+        senderLogin: "github-actions[bot]",
+      },
+    });
+
+    const state = api.lastCheckRunState();
+    expect(state).toMatchObject({ status: "completed", conclusion: "cancelled" });
+    expect(state?.output).toMatchObject({
+      title: "Not reviewed: this bot isn't listed in Drydock",
+      summary: expect.stringMatching(/^`github-actions\[bot\]` opened this PR.*Extra bot logins/s),
+    });
     expectTokenStaysOnGithub(api);
   });
 
